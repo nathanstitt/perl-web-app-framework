@@ -77,16 +77,16 @@ sub set {
 	};
 	my $template_source=$self->source($template);
 	$self->{'template'} =
-	    HTML::Template->new( scalarref	      => $template_source,
-				 die_on_bad_params    => 0,
-				 strict		      => 0,
-				 loop_context_vars    => 1,
-				 global_vars	      => 1,
-				 include_handler      => \&$include_handler,
-			
-				 debug		      => 1,
-				 include_set_vars     =>1,
-			       );
+	    HTML::Template->new
+		( scalarref	      => $template_source,
+		  die_on_bad_params    => 0,
+		  strict		      => 0,
+		  loop_context_vars    => 1,
+		  global_vars	      => 1,
+		  include_handler      => \&$include_handler,
+		  debug		      => 1,
+		  include_set_vars     =>1,
+		);
 	if ($self->{'template'}){
 	    $self->{'template'}->param
 		(tmpl_modified_date => $self->{'cache'}{$template}{'modified'});

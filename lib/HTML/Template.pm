@@ -871,39 +871,39 @@ sub new {
 #	$self->{'included_vars'}->{boo}="test";
   # set default parameters in options hash
   %$options = (
-               debug => 0,
-               stack_debug => 0,
-               timing => 0,
-               search_path_on_include => 0,
-               cache => 0,               
-               blind_cache => 0,
-	       file_cache => 0,
-	       file_cache_dir => '',
-	       file_cache_dir_mode => 0700,
-               cache_debug => 0,
-               shared_cache_debug => 0,
-               memory_debug => 0,
-               die_on_bad_params => 1,
-               vanguard_compatibility_mode => 0,
-               associate => [],
-               path => [],
-               strict => 1,
-               loop_context_vars => 0,
-               max_includes => 10,
-               shared_cache => 0,
-               double_cache => 0,
-               double_file_cache => 0,
-               ipc_key => 'TMPL',
-               ipc_mode => 0666,
-               ipc_segment_size => 65536,
-               ipc_max_size => 0,
-               global_vars => 0,
-               no_includes => 0,
-               case_sensitive => 0,
-               filter => [],
-	       include_handler => 0,
-	       include_set_vars => 1,
-	       include_over_write_vars => 0,
+               debug			    => 0,
+               stack_debug		    => 0,
+               timing			    => 0,
+               search_path_on_include	    => 0,
+               cache			    => 0,               
+               blind_cache		    => 0,
+	       file_cache		    => 0,
+	       file_cache_dir		    => '',
+	       file_cache_dir_mode	    => 0700,
+               cache_debug		    => 0,
+               shared_cache_debug	    => 0,
+               memory_debug		    => 0,
+               die_on_bad_params	    => 1,
+               vanguard_compatibility_mode  => 0,
+               associate		    => [],
+               path			    => [],
+               strict			    => 1,
+               loop_context_vars	    => 0,
+               max_includes		    => 10,
+               shared_cache		    => 0,
+               double_cache		    => 0,
+               double_file_cache	    => 0,
+               ipc_key			    => 'TMPL',
+               ipc_mode			    => 0666,
+               ipc_segment_size		    => 65536,
+               ipc_max_size		    => 0,
+               global_vars		    => 0,
+               no_includes		    => 0,
+               case_sensitive		    => 0,
+               filter			    => [],
+	       include_handler		    => 0,
+	       include_set_vars		    => 1,
+	       include_over_write_vars	    => 0,
               );
   
   # load in options supplied to new()
@@ -1701,7 +1701,7 @@ sub _parse {
 	    $chunk_number++) {
     next unless defined $chunks[$chunk_number];
     my $chunk = $chunks[$chunk_number];
-
+    my $include_set_vars = ".*?" if ($options->{include_set_vars});
     # a general regex to match any and all TMPL_* tags 
     if ($chunk =~ /^<
                     (?:!--\s*)?
@@ -1751,13 +1751,13 @@ sub _parse {
                         \s*=\s*
                       )?
                       (?:
-                        "([^">]*)" # $4 => double-quoted NAME value "
+		       "([^">]*)" #"# $4 => double-quoted NAME value 
                         |
-                        '([^'>]*)' # $5 => single-quoted NAME value
+                        '([^'>]*)' #'# $5 => single-quoted NAME value
                         |
                         ([^\s=>]*)  # $6 => unquoted NAME value
                       )
-                    )?
+                    )? 
 
                     \s*
 
@@ -1780,11 +1780,11 @@ sub _parse {
                     )* # allow multiple ESCAPEs
 
                     \s*
-.*?
+                    $include_set_vars
                     (?:--)?>
                     (.*) # $9 => $post - text that comes after the tag
                    $/sx) {
-#"'"" Bunch of stuff to make emacs cperl mode cooperate :)
+
       $which = uc($1); # which tag is it
 
       $escape = $3 || $8;
@@ -2055,68 +2055,34 @@ sub _parse {
 	$self->_call_filters(\$included_template) if @{$options->{filter}};
 
 	if ($included_template) { # not empty
-	  # handle the old vanguard format - this needs to happen here
-	  # since we're not about to do a next CHUNKS.
-	  $options->{vanguard_compatibility_mode} and 
-	    $included_template =~ s/%([-\w\/\.+]+)%/<TMPL_VAR NAME=$1>/g;
-	  if ($options->{include_set_vars}){
-	      warn "handing includle_set_vars";
-	    my $include=$chunk;
-warn "include = $include";
-	    while ($include=~s/
-		   \s*(?:
-		       (\w*)=
-		       (?:
-			\"([^\">]*)\"
-			|
-			\'([^\'>]*)\'
-			|
-			([\w]*)
-		       )
-		      )
-		   //sx){
-		warn "found $1";
-		next if (lc($1) eq "name");
-#		if ($options->{include_over_write_vars} || (!$self->query(name => $1) eq undef)){
-		my $tre=$2||$3||$4;
-		my $name=lc($1);
-		warn "$1 => $tre";
-		$included_vars->{$name}=$tre;
-	my $var;
-	if (exists $pmap{$name}) {
-	  $var = $pmap{$name};
-	  (ref($var) eq 'HTML::Template::VAR') or
-	    die "HTML::Template->new() : Already used param name $name as a TMPL_LOOP, found in a TMPL_VAR at $fname : line $fcounter.";
-	} else {
-	  $var = HTML::Template::VAR->new();
-	  $pmap{$name} = $var;
-	  $top_pmap{$name} = HTML::Template::VAR->new()
-	    if $options->{global_vars} and not exists $top_pmap{$name};
-	}
+	    # handle the old vanguard format - this needs to happen here
+	    # since we're not about to do a next CHUNKS.
+	    $options->{vanguard_compatibility_mode} and 
+		$included_template =~ s/%([-\w\/\.+]+)%/<TMPL_VAR NAME=$1>/g;
+	    # Start include set vars bit
+	    if ($options->{include_set_vars}){
+		my $include=$chunk;
+		while ($include=~s/
+		       \s*(?:
+			   (\w*)=
+			   (?:
+			    \"([^\">]*)\"
+			    |
+			    \'([^\'>]*)\'
+			    |
+			    ([\w]*)
+			   )
+			  )
+		       //sx){
+		    next if (lc($1) eq "name");
+		    my $val=$2||$3||$4;
+		    my $name=lc($1);
+		    $included_vars->{$name}=$val;
 
-	# if ESCAPE was set, push an ESCAPE op on the stack before
-	# the variable.  output will handle the actual work.
-	if ($escape) {
-	  if ($escape =~ /^"?[Uu][Rr][Ll]"?$/) {
-	    push(@pstack, $URLESCAPE);
-	  } else {
-	    push(@pstack, $ESCAPE);
-	  }
-	}
-	
-	push(@pstack, $var);
-
-		$self->param($1=>$tre);
-
-
-	#	}
+		}
 	    }
-	  }
 
-   
-
-
-# Begin Original Stuff
+	    # Begin Original Stuff
 	  # collect mtimes for included files
 	  if ($options->{cache} and !$options->{blind_cache}) {
 	    $self->{included_mtimes}{$filepath} = (stat($filepath))[9];
@@ -2377,16 +2343,8 @@ sub param {
       croak("HTML::Template : Attempt to set nonexistent parameter '$param' - this parameter name doesn't match any declarations in the template file : (die_on_bad_params => 1)");
     
     # if we're not going to die from bad param names, we need to ignore
-    # them...
-
-
-    unless (exists($param_map->{$param}) || $included_vars->{$param}){
-
-  
-#warn Data::Dumper::Dumper($self->{'included_vars'});
-	warn "attempt to set non exist $param".$included_vars->{$param};
-	next;
-};
+    # them... unless they have been set by an include.
+    next unless (exists($param_map->{$param}));
 
     # figure out what we've got, taking special care to allow for
     # objects that are compatible underneath.
@@ -2465,7 +2423,8 @@ use vars qw(%URLESCAPE_MAP);
 sub output {
   my $self = shift;
   my $options = $self->{options};
-
+  my $included_vars = $self->{included_vars};
+  my $param_map = $self->{param_map};
   croak("HTML::Template->output() : You gave me an odd number of parameters to output()!")
     unless ((@_ % 2) == 0);
   my %args = @_;
@@ -2474,6 +2433,10 @@ sub output {
     if $options->{memory_debug};
 
   $options->{debug} and print STDERR "### HTML::Template Debug ### In output\n";
+
+  # handle any template include set varibles
+  $self->param($included_vars) 
+      if ($options->{'include_set_vars'});
 
   # want a stack dump?
   if ($options->{stack_debug}) {
