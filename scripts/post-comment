@@ -1,0 +1,32 @@
+#!/usr/bin/perl
+
+use DBI;
+
+my  $sql = DBI->connect("DBI:Pg:dbname=slashdot-ng", "nathan", "");
+if (!$sql){
+  die $sql->errstr;
+}
+my $q = new CGI::Minimal;
+
+my $cid=$q->param('cid');
+
+my $subj=$q->param('subj');
+$subj=$sql->quote($subj);
+
+my $comment = $q->param('comment');
+$comment = $sql->quote($comment);
+
+$sqlstmt="insert into wl_comments (
+         tid,aid,poster,subject,body,nchildren
+     ) values (
+         wl_next_comment_tid('$cid'),1,1,$subj,$comment,0
+     )";
+
+$sql->do($sqlstmt) || die "couln't $sqlstmt";
+
+
+$sql->disconnect;
+
+
+print "Location: comments\n\n";
+

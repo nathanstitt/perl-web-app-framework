@@ -1,0 +1,57 @@
+#!/usr/bin/perl
+
+use DBI;
+
+my  $sql = DBI->connect("DBI:Pg:dbname=slashdot-ng", "nathan", "");
+if (!$sql){
+  die $sql->errstr;
+}
+my $q = new CGI::Minimal;
+
+
+print "Content-type:text/html\n\n";
+print <<EOP;
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0//EN" "http://www.w3.org/TR/REC-html40/strict.dtd">
+<html>
+  <head>
+    <title>Comments</title>
+    <STYLE type="text/css">
+       DIV.s { position:relative;border: 1px solid red;background:#b6e0f8; }
+       DIV.c { position:relative; }
+   </STYLE>
+</head>
+  <body bgcolor="white">
+EOP
+
+#12:49 PM December 12th, 2000 CDT 
+
+my $sth = $sql->prepare("select users.login,to_char(com.post_date,'HH12:MI Dy Month DD, YYYY ( RM )'),com.subject,com.body,com.cid,char_length(com.tid)/2 as depth from wl_comments as com,users order by tid");
+$sth->execute() || die $sql->errstr;
+
+while (($login,$post_date,$subj,$body,$cid,$indent) = $sth->fetchrow_array) {
+  $indent_value=3*$indent;
+  $width_value=100-$indent_value;
+
+  print "<br><div class=\"s\" style=\"left:".$indent_value."%;width:".$width_value."%;\">\n";
+  print "<strong>$subj</strong><br>\n";
+  print "by $login on $post_date</div>\n";
+  print "<div class=\"c\" style=\"left:".$indent_value."%;width:".$width_value."%;\">\n";
+  print "$body\n";
+  print "<p>[ <a href=reply?cid=$cid>Reply to This</a> ] ";
+  if ($indent == 1){
+    $post++;
+    print "<A NAME=\"$post\">\n"
+ } else {
+   print "[ <a href=/comments#$post>Parent</a> ]\n</div>\n";
+ }
+}
+
+$sth->finish;
+print <<EOP;
+</body></html>
+EOP
+
+$sql->disconnect;
+
+
+

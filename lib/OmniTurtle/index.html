@@ -1,0 +1,355 @@
+<HTML>
+<HEAD>
+<TITLE>UserGroups - User and Groups permission management module.</TITLE>
+<LINK REV="made" HREF="mailto:none">
+</HEAD>
+
+<BODY>
+
+<!-- INDEX BEGIN -->
+
+<UL>
+
+	<LI><A HREF="#NAME">NAME</A>
+	<LI><A HREF="#SYNOPSIS">SYNOPSIS</A>
+	<LI><A HREF="#METHODS">METHODS</A>
+	<LI><A HREF="#DESCRIPTION">DESCRIPTION</A>
+	<LI><A HREF="#METHODS">METHODS</A>
+	<UL>
+
+		<LI><A HREF="#new">new</A>
+		<LI><A HREF="#error">error</A>
+		<LI><A HREF="#session_id">session_id</A>
+		<LI><A HREF="#login">login</A>
+		<LI><A HREF="#add_user_object">add_user_object</A>
+		<LI><A HREF="#add_group_object">add_group_object</A>
+		<LI><A HREF="#remove_users_permissions">remove_users_permissions</A>
+		<LI><A HREF="#set_user_permissions">set_user_permissions</A>
+		<LI><A HREF="#set_group_permissions">set_group_permissions</A>
+		<LI><A HREF="#users_objects">users_objects </A>
+		<LI><A HREF="#group_objects">group_objects</A>
+		<LI><A HREF="#permissions">permissions</A>
+		<LI><A HREF="#check_permission">check_permission</A>
+		<LI><A HREF="#user_id">user_id</A>
+		<LI><A HREF="#user_login">user_login</A>
+		<LI><A HREF="#users_group">users_group </A>
+	</UL>
+
+	<LI><A HREF="#SEE_ALSO">SEE ALSO</A>
+	<LI><A HREF="#AUTHOR_INFORMATION">AUTHOR INFORMATION</A>
+</UL>
+<!-- INDEX END -->
+
+<HR>
+<P>
+<HR>
+<H1><A NAME="NAME">NAME</A></H1>
+<P>
+UserGroups - User and Groups permission management module.
+
+<P>
+<HR>
+<H1><A NAME="SYNOPSIS">SYNOPSIS</A></H1>
+<P>
+<PRE>  use UserGroups::Generic;
+  my $ug = new UserGroups::Generic($dbh,$user_ticket);
+</PRE>
+<P>
+<PRE>  if ($ug-&gt;check_permission('TEST_OBJECT'),'r'){
+     print &quot;You have premission to read this!&quot;;
+  } else {
+     print &quot;Access Denied!&quot;;
+  }
+</PRE>
+<P>
+<HR>
+<H1><A NAME="METHODS">METHODS</A></H1>
+<P>
+Initialization:  <A HREF="#new">new</A>
+
+
+
+<P>
+<HR>
+<H1><A NAME="DESCRIPTION">DESCRIPTION</A></H1>
+<P>
+The basic premise of module is as follows: 
+
+<P>
+Everything is an object. This could be anything from a webpage, a form on a
+webpage, or an entry in a database.
+
+<P>
+Users are arranged in groups. Both groups and users can have Read, Write,
+Admin, Grant Admin. Grant Admin permission set on objects.
+
+<P>
+<STRONG>Read</STRONG>: The user can view the object, but not modify it.
+
+<P>
+<STRONG>Write</STRONG>: The user may modify the object.
+
+<P>
+<STRONG>Admin</STRONG>: The user may grant others that are in users group, or in groups below it,
+group permissions on the object. However the user may not allow the other
+users to have administrative privledges on the item.
+
+<P>
+<STRONG>Grant Admin</STRONG>: The user may grant others that are in his group or in groups below his
+group permissions on the object, includeing administrative privledges.
+
+<P>
+<HR>
+<H1><A NAME="METHODS">METHODS</A></H1>
+<P>
+<HR>
+<H2><A NAME="new">new</A></H2>
+<P>
+The first method you should call. Takes a dbi handle and a session id as
+arguments. If a session id is not given, it will automatically create one.
+The user ticket can be retrieved by calling 
+
+<P>
+my <CODE>$ug</CODE> = new UserGroups::Generic($dbh,$session_id);
+
+<P>
+How you get the session_id is left totally up to you, however I usually
+store it in cookies and use it like so:
+
+<P>
+my <CODE>$ug</CODE> = new UserGroups::Generic($dbh,$cookie); if (!$cookie){
+$cookie=$ug-&gt;session_id;
+$r-&gt;header_out('Set-Cookie',``ticket=$cookie''); }
+
+<P>
+<HR>
+<H2><A NAME="error">error</A></H2>
+<P>
+returns the error string of the last error that occured.
+
+<P>
+<PRE>  if (!$ug-&gt;group_id){
+      print $ug-&gt;error;
+  }
+</PRE>
+<P>
+<HR>
+<H2><A NAME="session_id">session_id</A></H2>
+<P>
+returns the session id, wich will be either the one that was passed to new,
+or the one that was created after not being passed a cookie.
+$cookie=$ug-&gt;session_id;
+
+<P>
+<HR>
+<H2><A NAME="login">login</A></H2>
+<P>
+attempt to login an user. Is passed the user login, and the password.
+Returns the user id on success, and 0 on login failure.
+
+<P>
+<PRE> if ($ug-&gt;login($login,$password) {
+      print &quot;Login Successfull\n&quot;;
+ } else {
+      print &quot;Login Failure\n&quot;;
+ }
+</PRE>
+<P>
+<HR>
+<H2><A NAME="add_user_object">add_user_object</A></H2>
+<P>
+Adds permissions to an object for a single user. Is passed the name of the
+object, the user_id to grant permissions on the object ot, and a reference
+to a hash containinig the permissions to grant. The object name is limited
+to 30 characters.
+
+<P>
+<PRE>  my %perm = {
+     's' =&gt;  0,
+     'a' =&gt;  0,
+     'w' =&gt;  0,
+     'r' =&gt;  1
+  };
+  $ug-&gt;add_user_object('RED_POTATO',$user_id,\%perm);
+</PRE>
+<P>
+The example above will grant the user read permission on object RED_POTATO.
+This could be usefull for a situation where the users group is denied all
+permissions on the object, but you want this user to be able to view it.
+
+<P>
+<HR>
+<H2><A NAME="add_group_object">add_group_object</A></H2>
+<P>
+does the exactly the same thing as the add_user_object method, except that
+this works on groups.
+
+<P>
+<PRE> $ug-&gt;add_user_object('RED_POTATO',$group_id,\%perm);
+</PRE>
+<P>
+<HR>
+<H2><A NAME="remove_users_permissions">remove_users_permissions</A></H2>
+<P>
+Removes either a users permissions on an object. Is passed the users_id.
+Returns 1 on success, 0 on failure.
+$ug-&gt;remove_users_permissions($user_id);
+
+<P>
+<HR>
+<H2><A NAME="set_user_permissions">set_user_permissions</A></H2>
+<P>
+Adds or removes a permission of type ('s','a','w','r') to an already
+existing user object. Is passed the id of the permission to add or remove,
+the permission, and a true value to add it, or undef to remove it.
+
+<P>
+<PRE> $ug-&gt;set user_permissions(23,'r',1);
+</PRE>
+<P>
+This will add read permission to object id 23, and 
+
+<P>
+<PRE> $ug-&gt;set user_permissions(23,'r',undef);
+</PRE>
+<P>
+will remove it.
+
+<P>
+<HR>
+<H2><A NAME="set_group_permissions">set_group_permissions</A></H2>
+<P>
+Again, same as above, except sets group permissions.
+
+<P>
+<PRE> $ug-&gt;set user_permissions(1,'r',undef);
+</PRE>
+<P>
+removes read permissions to group object 1.
+
+<P>
+<HR>
+<H2><A NAME="users_objects">users_objects</A></H2>
+<P>
+returns all objects that a user has explicitly set on. This only returns
+objects that are directly linked to the user, not objects that the user has
+permissions to becouse of the group he is in. To find the objects that are
+set via groups, use the <A HREF="#group_objects">group_objects</A> method.
+
+<P>
+If is passed a user id, will return a reference to a hash containing all
+the objects and thier permissions on that user, if not, will return data on
+the current user.
+
+<P>
+<PRE>   my $objects=$ug-&gt;users_objects($user_id);
+   foreach (keys %$objects){
+      print &quot;Object &quot;.$objects-&gt;{$_}{'name'}.&quot;, ID $_\n&quot;;
+      print &quot;has these permissions:\n&quot;;
+      print &quot;Grant Admin\n&quot; if $objects-&gt;{$_}{'s'};
+      print &quot;Admin\n&quot; if $objects-&gt;{$_}{'a'};
+      print &quot;Write\n&quot; if $objects-&gt;{$_}{'w'};
+      print &quot;Read\n&quot; $objects-&gt;{$_}{'r'};
+   }
+</PRE>
+<P>
+<HR>
+<H2><A NAME="group_objects">group_objects</A></H2>
+<P>
+same as above, except returns information on the objects a group has
+permissions set on.
+
+<P>
+<HR>
+<H2><A NAME="permissions">permissions</A></H2>
+<P>
+given a object name and an optional user_id will return the permissions the
+user has on that object. It does this by first checking to see if the user
+has permissions explicitly set on the object, and if not it traverses the
+group tree attempting to find permissions. It returns the permissions as a
+hash with the keys s, a, w, &amp; r. If a key has the value set the user
+has permission.
+
+<P>
+<PRE>    my %perms = $ug-&gt;permissions('RED_POTATO',$user_id);
+    if ($perms{'r'}){
+      print &quot;you may read this.\n&quot;;
+    } elsif ($perms{'w'}){
+      print &quot;you may modify this.\n&quot;;
+    } elsif ($perms{'a'){
+      print &quot;you may allow others to also read and modify this\n&quot;;
+    } elsif ($perms{'s'){
+      print &quot;you may allow others to also read and modify this and allow grant these powers to others.\n&quot;
+    } else {
+      print &quot;ACESS DENIED!&quot;;
+    }
+</PRE>
+<P>
+<HR>
+<H2><A NAME="check_permission">check_permission</A></H2>
+<P>
+Only checks one type of permission on an object and returns whether or not
+the user has it As on other functions, if not passed a user_id, will assume
+the current user. This function really only calls the permissions fuction
+above and then only returns the permission. So if you are going to be doing
+a lot of work with the different permisisons it is much more efficient to
+call the permissions function and get all the permission on the object.
+That said this is here so you can do a quick check like so:
+
+<P>
+<PRE>   print &quot;Location: /login\n\n&quot; if (!$Omni-&gt;check_permission(&quot;THIS_PAGE.html&quot;,&quot;r&quot;));
+</PRE>
+<P>
+<HR>
+<H2><A NAME="user_id">user_id</A></H2>
+<P>
+returns a user id of either the current user or the id corresponding to a
+login. This will retreive the current users id.
+
+<P>
+my <CODE>$user_id</CODE> = $ug-&gt;user_id();
+
+<P>
+<HR>
+<H2><A NAME="user_login">user_login</A></H2>
+<P>
+The inverse of the above. Will return the login of either the current user,
+or the user_id it was passed.
+
+<P>
+<PRE>   print &quot;Hello, &quot;.$ug-&gt;user_id();
+</PRE>
+<P>
+<HR>
+<H2><A NAME="users_group_returns_a_reference_">users_group 
+ 
+ returns a reference to an alpabetically sorted array containing the users in a group.</A></H2>
+<P>
+<HR>
+<H1><A NAME="SEE_ALSO">SEE ALSO</A></H1>
+<P>
+<A HREF="/UserGroups/Postgresql.html">UserGroups::Postgresql</A>, <A HREF="/UserGroups/Oracle.html">UserGroups::Oracle</A>, <A HREF="/UserGroups/Generic.html">UserGroups::Generic</A>
+
+
+
+<P>
+<HR>
+<H1><A NAME="AUTHOR_INFORMATION">AUTHOR INFORMATION</A></H1>
+<P>
+Copyright 2000, Nathan Stitt. All rights reserved.  
+
+<P>
+This library is free software; you can redistribute it and/or modify it
+under the same terms as Perl itself.
+
+<P>
+Address bug reports and constructive comments to: <A
+HREF="mailto:nathan@stitt.org">nathan@stitt.org</A> or <A
+HREF="http://www.stitt.org/">http://www.stitt.org/</A>
+
+<P>
+send flames to /dev/null only please :)
+
+</BODY>
+
+</HTML>

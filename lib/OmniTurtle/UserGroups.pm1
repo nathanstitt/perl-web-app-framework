@@ -1,0 +1,779 @@
+package OmniTurtle::UserGroups;
+
+##########################################################################################
+# This module contains all the datbase independant
+# code for the usergroups module.
+# methods that involve database specific calls
+# such as function calls, joins or subselects
+# should be all placed into a class that will inherit
+# this class.
+#
+# For an example of this see
+# OmniTurtle::UserGroups::Postgresql
+#
+# See the bottom of this file for the POD documentation.  Search for the
+# string '=head'.
+#
+# You can run this file through either pod2man or pod2html to produce pretty
+# documentation in manual or html file format (these utilities are part of the
+# Perl 5 distribution).
+#
+# Copyright 2000, Nathan Stitt.  All rights reserved.
+# It may be used and modified freely under the either the GPL or Artistic Licenses,
+# Accordingly, you may modify this module as you wish, but if you redistribute a
+# modified version, I request that this copyright notice remain attached to the
+# file, along with a note listing the modifications you have made.
+##########################################################################################
+
+
+@ISA = qw(Crypt::PasswdMD5);
+use Crypt::PasswdMD5;
+use OmniTurtle::UserGroups::Pages;
+my $Omni = OmniTurtle->instance();
+use strict;
+my $VERSION = '0.4';
+
+
+sub new {
+    my $pkg = shift;
+    my $class = ref( $pkg ) || $pkg;
+    my $self = bless( {}, $class );
+
+    $Omni->{'sub_handlers'}->{'perms'}->{'url'} = "/users";
+
+    $self->{'pages'}->{'login'}="/login";
+    $self->{'pages'}->{'settings'}="/settings";
+
+
+
+    return $self;
+}
+
+
+
+#####################################################
+# check for a permission on an object.
+####################################################
+# IN:
+#    object:    the name of the object 
+#    type:      the permission to check s,a,w or r
+#    uid:       the user id to enquire on
+# OUT:
+#    a hash containing:
+#    1 = has permission
+#    0 = lacks permission
+####################################################
+sub check_permission {
+    my ($self,$object,$type,$uid) = @_;
+    $uid = $Omni->{'user'}->{'uid'} if (!$uid);
+    my %perm_hash = $self->permissions($object,$uid);
+    return $perm_hash{$type};
+}
+
+#####################################################
+# attempt to login a user
+####################################################
+# IN:
+#    user:  the users login
+#    password:  the password
+#    realm:  currently unused
+# OUT:
+#   1 on success
+#   0 on failure
+####################################################
+sub login {
+    my ($self,$user,$password,$realm) = @_;
+    my $uid = $self->_check_password($user,$password,$realm);
+    if ($uid){
+       	$Omni->{'user'}->{'login'}=$user;
+	$Omni->{'user'}->{'uid'}=$uid;
+	$Omni->{'user'}->{'logon_time'}=time;
+	return 1;
+    } else {
+	return 0;
+    }
+}
+
+
+
+#####################################################
+# adds permissions to an object for a user
+#####################################################
+# IN:
+#    object:   the name of the object
+#    uid:      the user id to set permissions for
+#    perms:    a reference to a hash containing what
+#              permissions to set
+# OUT:
+#    1 on success
+#    0 on failure.
+#####################################################
+sub add_user_object {
+    my ($self,$object,$uid,$perms)=@_;
+    my $perm=$self->_encode_permissions($perms);
+    $object=$Omni->{'sql'}->quote($object);
+    $uid=$Omni->{'user'}->{'uid'} if (!$uid);
+    $Omni->{'sql'}->do("INSERT INTO user_permissions (uoid,uid,permissions) VALUES ($object,$uid,$perm)");
+    if ($Omni->{'sql'}->err){
+	$Omni->error('Failed to delete object permissions on $id'.$Omni->{'sql'}->errstr);
+	return 0;
+    } else {
+	return 1;
+    }
+}
+
+
+#####################################################
+# adds permissions to an object for a group
+####################################################
+# IN:
+#    object:   the name of the object
+#    gid:      the group id to set permissions for
+#    perms:    a reference to a hash containing what
+#              permissions to set
+# OUT:
+#    1 on success
+#    0 on failure.
+####################################################
+sub add_group_object {
+    my ($self,$object,$gid,$perms)=@_;
+    my $perm=$self->_encode_permissions($perms);
+    $object=$Omni->{'sql'}->quote($object);
+    $Omni->{'sql'}->do("INSERT INTO group_permissions (goid,gid,permissions) VALUES ($object,$gid,$perm)");
+    if ($Omni->{'sql'}->err){
+	$Omni->log_error('Failed to delete object permissions','Object is $object'.$Omni->{'sql'}->errstr,2,1);
+	return 0;
+    } else {
+	return 1;
+    }
+}
+
+
+#####################################################
+# Remove objects from the datbase.
+#####################################################
+# IN:
+#    id:  the id of the object 
+# OUT:
+#    1 on success 
+#    0 on failure.
+####################################################
+sub remove_users_permissions{
+    my ($self,$object,$uid) = @_;
+    $uid=$Omni->{'sql'}->quote($uid); 
+    $object=$Omni->{'sql'}->quote($object);
+    $Omni->{'sql'}->do("delete from user_permissions where ouid = $object and uid = $uid");
+    if ($Omni->{'sql'}->err){
+	$Omni->error('Failed to delete object permissions',"Object is $object".$Omni->{'sql'}->errstr,2,1);
+	return 0;
+    } else {
+	return 1;
+    }
+}
+
+sub remove_group_permissions{
+    my ($self,$object,$gid) = @_;
+    $gid=$Omni->{'sql'}->quote($gid);
+    $object=$Omni->{'sql'}->quote($object);
+    $Omni->{'sql'}->do("delete from group_permissions where guid = $object and gid = $gid");
+    if ($Omni->{'sql'}->err){
+	$Omni->error('Failed to delete object permissions',"Object is $object".$Omni->{'sql'}->errstr,2,1);
+	return 0;
+    } else {
+	return 1;
+    }
+}
+
+
+#####################################################
+# Set permissions on an object.
+#####################################################
+# IN:
+#    type:    the type of object either 'u' for 
+#             user object, or 'g' for group object
+#    object:  the object
+#    user:    the user to set
+#    perm:    the permission to add or remove from
+#             the object
+#    op:      1 to add the permission
+#             0 to remove the permission
+# OUT:
+#    1 on success
+#    0 on failure.
+####################################################
+sub set_user_permissions{
+   my ($self,$uid,$uoid,$perm,$op) = @_;
+   $uid=$Omni->{'sql'}->quote($uid);
+   $uoid=$Omni->{'sql'}->quote($uoid);
+   my $new_perm=undef;
+   eval {
+       $Omni->{'sql'}->{AutoCommit} = 0; # start a transaction;
+       my $perms=$Omni->{'sql'}->selectrow_array("select permissions from user_permissions where uid = $uid and uoid = $uoid");
+       if ($op){
+	   $new_perm=$self->_add_permission($perms,$perm);
+       } else {
+	   $new_perm=$self->_remove_permission($perms,$perm);
+       }
+       $Omni->{'sql'}->do("update user_permissions set permissions = $new_perm where where uid = $uid and uoid = $uid");
+   };
+   if( $@ ) {
+       $Omni->error("Database error:".$Omni->{'sql'}->errstr."Transaction has been rolled back...");
+       $Omni->{'sql'}->rollback(); #just die if rollback is failing
+       $Omni->{'sql'}->{AutoCommit} = 1; # turn AutoCommit back on. Do we need to do this explicitly?
+       return 0;
+   } else {
+       $Omni->{'sql'}->commit; # commit the transaction
+       $Omni->{'sql'}->{AutoCommit} = 1; # turn AutoCommit back on. Do we need to do this explicitly?
+   }
+}
+
+sub set_group_permissions{
+   my ($self,$gid,$goid,$perm,$op) = @_;
+   $gid=$Omni->{'sql'}->quote($gid);
+   $goid=$Omni->{'sql'}->quote($goid);
+   my $new_perm=undef;
+   eval {
+     $Omni->{'sql'}->{AutoCommit} = 0; # start a transaction;
+     my $perms=$Omni->{'sql'}->selectrow_array("select permissions from group_permissions where gid = $gid and goid = $goid");
+     if ($op){
+       $new_perm=$self->_add_permission($perms,$perm);
+     } else {
+       $new_perm=$self->_remove_permission($perms,$perm);
+     }
+     $Omni->{'sql'}->do("update group_permissions set permissions = $new_perm where gid = $gid and goid = $goid");
+   };
+   if( $@ ) {
+     $Omni->error("Database error:".$Omni->{'sql'}->errstr."Transaction has been rolled back...",1,1);
+     $Omni->{'sql'}->rollback(); #just die if rollback is failing
+     $Omni->{'sql'}->{AutoCommit} = 1; # turn AutoCommit back on. Do we need to do this explicitly?
+     return 0;
+   } else {
+     $Omni->{'sql'}->commit; # commit the transaction
+     $Omni->{'sql'}->{AutoCommit} = 1; # turn AutoCommit back on. Do we need to do this explicitly?
+   }
+}
+
+
+
+#####################################################
+# returns all objects that a user has
+# permissions explicitly set on
+# note this does NOT return all the permissions a user
+# has, as permissions may filter down from other
+# groups above the user.
+####################################################
+# IN:  
+#    uid:   the user id to enquire on
+# OUT: 
+#    a hash refernece containing:
+#         id of perm, name of perm, s, a, w, & r
+#    0 on failure.
+####################################################
+sub users_objects{
+    my ($self,$uid) = @_;
+    $uid = $Omni->{'user'}->{'uid'} if (!$uid);
+    $uid = $Omni->{'sql'}->quote($uid);
+    my $sth = $Omni->{'sql'}->prepare("select id,object,permissions from user_permissions where uid = $uid");
+    $sth->execute() || $Omni->Error($Omni->{'sql'}->errstr,1,1);
+    my %perms;
+    while (my @row = $sth->fetchrow_array) {
+	$perms{$row[0]}={'name'=>$row[1],$self->_decode_permissions($row[2])};
+    }
+    $sth->finish();
+    if ($Omni->{'sql'}->err){
+	$Omni->error('Failed to delete object permissions on $id'.$Omni->{'sql'}->errstr);
+	return 0;
+    } else {
+	 return \%perms;
+    }
+}
+
+
+#####################################################
+# returns all objects that a group has
+# permissions explicitly set on
+# note this does NOT return all the permissions a group
+# has, as permissions may filter down from other
+# groups above the the group.
+####################################################
+# IN:  
+#    gid:   the group id to enquire on
+# OUT: 
+#    a hash refernece containing:
+#         id of perm, name of perm, s, a, w, & r
+#    0 on failure.
+####################################################
+sub group_objects{
+    my ($self,$gid) = @_;
+    $gid = $Omni->{'sql'}->quote($gid);
+    my $sth = $Omni->{'sql'}->prepare("select id,object,permissions from group_permissions where gid = $gid");
+    $sth->execute() || $Omni->Error($Omni->{'sql'}->errstr,1,1);
+    my %perms;
+    while (my @row = $sth->fetchrow_array) {
+	$perms{$row[0]}={'name'=>$row[1],$self->_decode_permissions($row[2])};
+    }
+    $sth->finish();
+    if ($Omni->{'sql'}->err){
+	$Omni->error('Failed to delete object permissions on $id'.$Omni->{'sql'}->errstr);
+	return 0;
+    } else {
+	 return \%perms;
+    }
+}
+
+#####################################################
+# returns a user id of either the current user or
+# the id corresponding to a login.
+####################################################
+# IN: 
+#    OPTIONAL login: the user login to lookup
+# OUT: 
+#    uid: either the uid of the user login
+#             or the uid of the current user.
+#    0 on failure
+####################################################
+sub uid{
+    my ($self,$login) = @_;
+    my $uid=undef;
+    if (!$login){
+	$uid = $Omni->{'user'}->{'uid'};
+    } else {
+	$login=$Omni->{'sql'}->quote($login);
+	$uid = $Omni->{'sql'}->selectrow_array("select id from users where login=$login")
+    }
+    if (!$uid){
+	$Omni->error("Failed to find uid for user: $login".$Omni->{'sql'}->errstr);
+	return 0;
+    } else {
+	return $uid;
+    }
+}
+
+
+#####################################################
+# returns a user login of either the current user or
+# the login corresponding to an id.
+####################################################
+# IN: 
+#    OPTIONAL uid: the user id to lookup
+# OUT: 
+#    login: either the login of the user id
+#             or the login of the current user.
+#    0 on failure
+####################################################
+sub user_login {
+    my ($self,$uid) = @_;
+    $uid = 0 if (!$uid);
+    my $login = undef;
+    if (!$uid){
+	$login = $Omni->{'sql'}->selectrow_array("select login from users where id=$uid")
+	    || $Omni->error($Omni->{'sql'}->errstr,1,1);
+    } else {
+	$login = $Omni->{'user'}->{'login'};
+    }
+     if (!$login){
+	#$Omni->error("Failed to find login for user: $login".$Omni->{'sql'}->errstr);
+	return 0;
+    } else {
+	return $login;
+    }
+}
+
+
+
+#####################################################
+# a 'private' function that validates a password
+####################################################
+# IN: 
+#    user:  the users login
+#    password:  the password
+#    realm:  currently unused
+# OUT: 
+#   uid on success
+#   0 on failure
+####################################################
+sub _check_password {
+    my ($self,$user,$password,$realm) = @_;
+    $user = $Omni->{'sql'}->quote($user);
+    my ($uid,$crypted_password)
+	= $Omni->{'sql'}->selectrow_array("select uid,password from users where login = $user");
+    return 0 if (!$uid);
+    my $compare_password = $self->unix_md5_crypt($password,$crypted_password);
+    if ($crypted_password eq $compare_password) {
+	return $uid;
+    } else {
+	return 0;
+    }
+}
+
+
+#####################################################
+# change a users password
+####################################################
+# IN: 
+#    user:  the users login
+#    password:  the password
+# OUT: 
+#   1 on success
+#   0 on failure
+####################################################
+sub change_password {
+  my ($self,$uid,$password) = @_;
+  $password = $Omni->{'sql'}->quote($self->unix_md5_crypt($password,$self->_make_salt));
+  return $Omni->{'sql'}->do("update users set  password = $password where id = $uid");
+}
+
+
+sub _decode_permissions{
+    my ($self,$perms) = @_;
+    my %perms_hash;
+    $perms_hash{'s'} = $perms & 8 ? 1 : undef;
+    $perms_hash{'a'} = $perms & 4 ? 1 : undef;
+    $perms_hash{'w'} = $perms & 2 ? 1 : undef;
+    $perms_hash{'r'} = $perms & 1 ? 1 : undef;
+    return %perms_hash;
+}
+
+sub _add_permission{
+    my ($self,$perms,$added) = @_;
+    my $return_val=0;
+    my %decoded_perms = $self->_decode_permissions($perms);
+    if (!$decoded_perms{$added}){
+	$return_val=$perms+$self->_perm_char_to_number($added);
+    } else {
+	$return_val=$perms;
+    }
+    return $return_val;
+}
+
+sub _remove_permission{
+    my ($self,$perms,$removed) = @_;
+    my $return_val=0;
+    my %decoded_perms = $self->_decode_permissions($perms);
+    if ($decoded_perms{$removed}){
+	$return_val=$perms-$self->_perm_char_to_number($removed);
+    } else {
+	$return_val=$perms;
+    }
+    return $return_val;
+}
+
+
+####################################################
+#  I use a variation on unix perms here.. I'm not
+#  sure if this is the best approach,
+#  and am open to suggestions
+#####################################################
+# 8 Grant Admin
+# 4 Admin
+# 2 Write
+# 1 Read
+####################################################
+sub _perm_char_to_number{
+    my ($self,$perm) = @_;
+    if ($perm eq "s"){
+	return 8;
+    } elsif ($perm eq "a"){
+	return 4;
+    } elsif ($perm eq "w"){
+	return 2;
+    } elsif ($perm eq "r"){
+	return 1;
+    } else {
+	return 0;
+    }
+}
+
+sub _encode_permissions{
+    my ($self,$perms) = @_;
+    my $perm=0;
+    if ($perms->{'s'}){ $perm+=8; }
+    if ($perms->{'a'}){ $perm+=4; }
+    if ($perms->{'w'}){ $perm+=2; }
+    if ($perms->{'r'}){ $perm+=1; }
+    return $perm;
+}
+
+##########################################################
+# A set of private function that returns
+# a random password 8 chars in length.
+##########################################################
+sub _rand_char{
+  my ($self,$string) = @_;
+  return substr($string, (int rand(32767)) % length($string), 1);
+}
+
+sub _rand_password {
+  my $self = shift;
+  my $consonants = "bcdfghjklmnprstvwxyz";
+  my $vowels = "aeiou";
+  return $self->_rand_char($consonants).$self->_rand_char($vowels).$self->_rand_char($vowels).
+    $self->_rand_char($consonants).$self->_rand_char($vowels).$self->_rand_char($consonants).
+      int rand(10).int rand(10);
+}
+
+
+#######################################
+# A private function that returns
+# a 8 char salt value for use in  MD5
+# based password & cookie functions
+# NOTE: This does not call srand
+# becouse I don't want to accidently
+# call it twice (bad idea), 
+# perl versions >  5.004 will do it
+# automagically for you on the first use
+# of the rand function.  Thus the die!
+#######################################
+sub _make_salt { 
+  die "need perl version > 5.004"  if ($] < 5.004);
+  my ($salt,$i);
+  for ($i=0;$i<8;$i++){
+    $salt.=join '', ('.', '/', 0..9, 'A'..'Z', 'a'..'z')[rand 64];
+  }
+  return $salt;
+}
+
+1;
+
+__END__
+
+
+
+
+
+###############################################################
+# MISC DEV NOTES GO HERE :)
+###############################################################
+
+                        1(head)12
+                      /     |     \
+       t2  - >    2(c1)7  8(c2)9  10(c3)11 
+                /      \ 
+      t1->   3(c11)4  5(c12)6
+
+    WHERE t2.l>t1.l AND t2.l<t1.r AND
+t2.l between t1.l and t1.r
+
+
+http://www.dfan.org/real/tpj_hash.html
+
+
+              @list = ( "a", "b", "c" );
+              # now $list[0] eq "a"
+              $listref = [ "a", "b", "c" ];
+              # now $listref->[0] eq "a"
+              %hash = ( a => "foo", b => "bar", c => "baz" );
+              # now $hash{a} eq "foo"
+              $hashref = { a => "foo", b => "bar", c => "baz" };
+              # now $hashref->{a} eq "foo"
+
+
+
+find groups from current group up to group user belongs to:
+
+SELECT t1.id,t1.name FROM Groups t1, Groups t2  WHERE t2.l between t1.l and t1.r AND t2.id = 8  and t2.l between t1.l and 27 
+
+SELECT  t1.id,t1.name FROM groups t1, groups t2 WHERE t2.l between t1.l and t1.r AND t2.id = '27' AND  t1.l >= (select l from groups where id = (select gid  from  user_to_group_mappings  where  uid=22)) order by t1.l
+
+=pod
+
+=head1 NAME
+
+UserGroups - User and Groups permission management module.
+
+=head1 SYNOPSIS
+
+  use UserGroups::Generic;
+  my $ug = new UserGroups::Generic($dbh,$user_ticket);
+
+  if ($ug->check_permission('TEST_OBJECT'),'r'){
+     print "You have premission to read this!";
+  } else {
+     print "Access Denied!";
+  }
+
+=head1 METHODS
+
+Initialization:  L<new|"new">
+
+=head1 DESCRIPTION
+
+The basic premise of module is as follows: 
+
+Everything is an object. This could be anything from a webpage, a form on a webpage, or an entry in a database.
+
+Users are arranged in groups. Both groups and users can have Read, Write, Admin, Grant Admin. Grant Admin permission set on objects.
+
+B<Read>:  The user can view the object, but not modify it.
+
+B<Write>: The user may modify the object.
+
+B<Admin>: The user may grant others that are in users group, or in groups below it, group permissions on the object.  However the user may not allow the other users to have administrative privledges on the item.
+
+B<Grant Admin>: The user may grant others that are in his group or in groups below his group permissions on the object, includeing administrative privledges.
+
+=head1 METHODS
+
+=head2 new
+
+The first method you should call. Takes a dbi handle and a session id as arguments.  If a session id is not given, it will automatically create one.  The user ticket can be retrieved by calling 
+
+my $ug = new UserGroups::Generic($dbh,$session_id);
+
+How you get the session_id is left totally up to you, however I usually store it in cookies and use it like so:
+
+my $ug = new UserGroups::Generic($dbh,$cookie);
+  if (!$cookie){
+      $cookie=$ug->session_id;
+      $r->header_out('Set-Cookie',"ticket=$cookie");
+  }
+
+=head2 error
+
+returns the error string of the last error that occured.
+
+  if (!$ug->gid){
+      print $ug->error;
+  }
+
+=head2 session_id
+
+returns the session id, wich will be either the one that was passed to new, or the one that was created after not being passed a cookie.
+$cookie=$ug->session_id;
+
+=head2 login
+
+attempt to login an user. Is passed the user login, and the password.  Returns the user id on success, and 0 on login failure.
+
+ if ($ug->login($login,$password) {
+      print "Login Successfull\n";
+ } else {
+      print "Login Failure\n";
+ }
+
+=head2 add_user_object
+
+Adds permissions to an object for a single user.  Is passed the name of the object, the uid to grant permissions on the object ot, and a reference to a hash containinig the permissions to grant.  The object name is limited to 30 characters.
+
+  my %perm = {
+     's' =>  0,
+     'a' =>  0,
+     'w' =>  0,
+     'r' =>  1
+  };
+  $ug->add_user_object('RED_POTATO',$uid,\%perm);
+
+The example above will grant the user read permission on object RED_POTATO.  This could be usefull for a situation where the users group is denied all permissions on the object, but you want this user to be able to view it.
+
+=head2 add_group_object
+
+does the exactly the same thing as the add_user_object method, except that this works on groups.
+
+ $ug->add_user_object('RED_POTATO',$gid,\%perm);
+
+=head2 remove_users_permissions
+
+Removes either a users permissions on an object.  Is passed the users_id. Returns 1 on success, 0 on failure.
+  $ug->remove_users_permissions($uid);
+
+=head2 set_user_permissions
+
+Adds or removes a permission of type ('s','a','w','r') to an already existing user object.  Is passed the id of the permission to add or remove, the permission, and a true value to add it, or undef to remove it.
+
+ $ug->set user_permissions(23,'r',1);
+
+This will add read permission to object id 23, and 
+
+ $ug->set user_permissions(23,'r',undef);
+
+will remove it.
+
+=head2 set_group_permissions
+
+Again, same as above, except sets group permissions.
+
+ $ug->set user_permissions(1,'r',undef);
+
+removes read permissions to group object 1.
+
+=head2 users_objects 
+
+returns all objects that a user has explicitly set on.  This only returns objects that are directly linked to the user, not objects that the user has permissions to becouse of the group he is in.  To find the objects that are set via groups, use the L<"group_objects"> method.
+
+If is passed a user id, will return a reference to a hash containing all the objects and thier permissions on that user, if not, will return data on the current user.
+
+   my $objects=$ug->users_objects($uid);
+   foreach (keys %$objects){
+      print "Object ".$objects->{$_}{'name'}.", ID $_\n";
+      print "has these permissions:\n";
+      print "Grant Admin\n" if $objects->{$_}{'s'};
+      print "Admin\n" if $objects->{$_}{'a'};
+      print "Write\n" if $objects->{$_}{'w'};
+      print "Read\n" $objects->{$_}{'r'};
+   }
+
+=head2 group_objects
+
+same as above, except returns information on the objects a group has permissions set on.
+
+
+=head2 permissions
+
+given a object name and an optional uid will return the permissions the user has on that object.  It does this by first checking to see if the user has permissions explicitly set on the object, and if not it traverses the group tree attempting to find permissions.  It returns the permissions as a hash with the keys s, a, w, & r.  If a key has the value set the user has permission.
+
+    my %perms = $ug->permissions('RED_POTATO',$uid);
+    if ($perms{'r'}){
+      print "you may read this.\n";
+    } elsif ($perms{'w'}){
+      print "you may modify this.\n";
+    } elsif ($perms{'a'){
+      print "you may allow others to also read and modify this\n";
+    } elsif ($perms{'s'){
+      print "you may allow others to also read and modify this and allow grant these powers to others.\n"
+    } else {
+      print "ACESS DENIED!";
+    }
+
+
+=head2 check_permission
+
+Only checks one type of permission on an object and returns whether or not the user has it  As on other functions, if not passed a uid, will assume the current user.  This function really only calls the permissions fuction above and then only returns the permission.  So if you are going to be doing a lot of work with the different permisisons it is much more efficient to call the permissions function and get all the permission on the object.  That said this is here so you can do a quick check like so:
+
+   print "Location: /login\n\n" if (!$Omni->check_permission("THIS_PAGE.html","r"));
+
+
+=head2 uid
+
+returns a user id of either the current user or the id corresponding to a login.  This will retreive the current users id.
+
+my $uid = $ug->uid();
+
+=head2 user_login
+
+The inverse of the above.  Will return the login of either the current user, or the uid it was passed.
+
+   print "Hello, ".$ug->uid();
+
+=head2 users_group 
+ 
+ returns a reference to an alpabetically sorted array containing the group a user belongs to.  
+
+
+
+=head1 SEE ALSO
+
+L<UserGroups::Postgresql>, L<UserGroups::Oracle>, L<UserGroups::Generic>
+
+=head1 AUTHOR INFORMATION
+
+Copyright 2000, Nathan Stitt.  All rights reserved.  
+
+This library is free software; you can redistribute it and/or modify
+it under the same terms as Perl itself.
+
+Address bug reports and constructive comments to: nathan@stitt.org 
+or http://www.stitt.org/
+
+send flames to /dev/null only please :)
+
+=cut

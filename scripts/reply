@@ -1,0 +1,49 @@
+#!/usr/bin/perl -w
+
+use strict;
+use DBI;
+
+my  $sql = DBI->connect("DBI:Pg:dbname=slashdot-ng", "nathan", "");
+if (!$sql){
+  die $sql->errstr;
+}
+my $q = new CGI::Minimal;
+
+my $cid=$q->param('cid');
+
+my $sth = $sql->prepare("select users.login,to_char(com.post_date,'HH12:MI Dy Month DD, YYYY ( RM )'),com.subject,com.body,com.cid from wl_comments as com,users where cid=$cid");
+$sth->execute() || die $sql->errstr;
+
+
+my ($login,$post_date,$subj,$body,$cid) = $sth->fetchrow_array;
+
+
+print "Content-type:text/html\n\n";
+print <<EOP;
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0//EN" "http://www.w3.org/TR/REC-html40/strict.dtd">
+<html>
+  <head>
+    <title>Comments</title>
+  </head>
+  <body bgcolor="white">
+    <br><div style="position:relative;width:100%;background:#b6e0f8;">
+    <b>$subj</b><br>
+    by $login on $post_date</div>
+    $body
+    <p>
+    <hr>
+    <form method=post action=post-comment>
+    <input type=text name="subj" size=58 maxsize=100><br>
+    <TEXTAREA NAME="comment" COLS=58 ROWS=15 WRAP="soft"></TEXTAREA>
+    <input type=hidden name="cid" value="$cid">
+    <br>
+    <input type=submit name=submit value=submit>
+  </body>
+</html>
+EOP
+
+$sth->finish;
+$sql->disconnect;
+
+
+

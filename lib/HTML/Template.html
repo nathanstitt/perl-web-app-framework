@@ -1,0 +1,1113 @@
+<HTML>
+<HEAD>
+<TITLE>HTML::Template - Perl module to use HTML Templates from CGI scripts</TITLE>
+<LINK REV="made" HREF="mailto:perl@packages.debian.org">
+</HEAD>
+
+<BODY>
+
+<A NAME="__index__"></A>
+<!-- INDEX BEGIN -->
+
+<UL>
+
+	<LI><A HREF="#name">NAME</A></LI>
+	<LI><A HREF="#synopsis">SYNOPSIS</A></LI>
+	<LI><A HREF="#description">DESCRIPTION</A></LI>
+	<LI><A HREF="#motivation">MOTIVATION</A></LI>
+	<LI><A HREF="#the tags">The Tags</A></LI>
+	<UL>
+
+		<LI><A HREF="#<tmpl_var name=parameter_name>">&lt;TMPL_VAR NAME=``PARAMETER_NAME''&gt;</A></LI>
+		<LI><A HREF="#<tmpl_loop name=loop_name> </tmpl_loop>">&lt;TMPL_LOOP NAME=``LOOP_NAME''&gt; &lt;/TMPL_LOOP&gt;</A></LI>
+		<LI><A HREF="#<tmpl_include name=filename.tmpl>">&lt;TMPL_INCLUDE NAME=``filename.tmpl''&gt;</A></LI>
+		<LI><A HREF="#<tmpl_if name=control_parameter_name> </tmpl_if>">&lt;TMPL_IF NAME=``CONTROL_PARAMETER_NAME''&gt; &lt;/TMPL_IF&gt;</A></LI>
+		<LI><A HREF="#<tmpl_else>">&lt;TMPL_ELSE&gt;</A></LI>
+		<LI><A HREF="#<tmpl_unless name=control_parameter_name> </tmpl_unless>">&lt;TMPL_UNLESS NAME=``CONTROL_PARAMETER_NAME''&gt; &lt;/TMPL_UNLESS&gt;</A></LI>
+	</UL>
+
+	<LI><A HREF="#methods">Methods</A></LI>
+	<UL>
+
+		<LI><A HREF="#new()"><CODE>new()</CODE></A></LI>
+		<LI><A HREF="#param">param</A></LI>
+		<LI><A HREF="#clear_params()"><CODE>clear_params()</CODE></A></LI>
+		<LI><A HREF="#output()"><CODE>output()</CODE></A></LI>
+		<LI><A HREF="#query()"><CODE>query()</CODE></A></LI>
+	</UL>
+
+	<LI><A HREF="#frequently asked questions">FREQUENTLY ASKED QUESTIONS</A></LI>
+	<LI><A HREF="#bugs">BUGS</A></LI>
+	<LI><A HREF="#credits">CREDITS</A></LI>
+	<LI><A HREF="#public cvs server">PUBLIC CVS SERVER</A></LI>
+	<LI><A HREF="#author">AUTHOR</A></LI>
+	<LI><A HREF="#license">LICENSE</A></LI>
+</UL>
+<!-- INDEX END -->
+
+<HR>
+<P>
+<H1><A NAME="name">NAME</A></H1>
+<P>HTML::Template - Perl module to use HTML Templates from CGI scripts</P>
+<P>
+<HR>
+<H1><A NAME="synopsis">SYNOPSIS</A></H1>
+<P>First you make a template - this is just a normal HTML file with a few
+extra tags, the simplest being &lt;TMPL_VAR&gt;</P>
+<P>For example, test.tmpl:</P>
+<PRE>
+  &lt;HTML&gt;
+  &lt;HEAD&gt;&lt;TITLE&gt;Test Template&lt;/TITLE&gt;
+  &lt;BODY&gt;
+  My Home Directory is &lt;TMPL_VAR NAME=HOME&gt;
+  &lt;P&gt;
+  My Path is set to &lt;TMPL_VAR NAME=PATH&gt;
+  &lt;/BODY&gt;
+  &lt;/HTML&gt;</PRE>
+<P>Now create a small CGI program:</P>
+<PRE>
+  use HTML::Template;</PRE>
+<PRE>
+  # open the html template
+  my $template = HTML::Template-&gt;new(filename =&gt; 'test.tmpl');</PRE>
+<PRE>
+  # fill in some parameters
+  $template-&gt;param(
+      HOME =&gt; $ENV{HOME},
+      PATH =&gt; $ENV{PATH},
+  );</PRE>
+<PRE>
+  # send the obligatory Content-Type
+  print &quot;Content-Type: text/html\n\n&quot;;</PRE>
+<PRE>
+  # print the template
+  print $template-&gt;output;</PRE>
+<P>If all is well in the universe this should show something like this in
+your browser when visiting the CGI:</P>
+<P>My Home Directory is /home/some/directory
+My Path is set to /bin;/usr/bin</P>
+<P>
+<HR>
+<H1><A NAME="description">DESCRIPTION</A></H1>
+<P>This module attempts to make using HTML templates simple and natural.  It
+extends standard HTML with a few new HTML-esque tags - &lt;TMPL_VAR&gt;,
+&lt;TMPL_LOOP&gt;, &lt;TMPL_INCLUDE&gt;, &lt;TMPL_IF&gt; and &lt;TMPL_ELSE&gt;.  The file
+written with HTML and these new tags is called a template.  It is
+usually saved separate from your script - possibly even created by
+someone else!  Using this module you fill in the values for the
+variables, loops and branches declared in the template.  This allows
+you to separate design - the HTML - from the data, which you generate
+in the Perl script.</P>
+<P>A Japanese translation of the documentation is available at:</P>
+<PRE>
+   <A HREF="http://member.nifty.ne.jp/hippo2000/perltips/html/template.htm">http://member.nifty.ne.jp/hippo2000/perltips/html/template.htm</A></PRE>
+<P>This module is licensed under the GPL.  See the LICENSE section
+below for more details.</P>
+<P>
+<HR>
+<H1><A NAME="motivation">MOTIVATION</A></H1>
+<P>It is true that there are a number of packages out there to do HTML
+templates.  On the one hand you have things like HTML::Embperl which
+allows you freely mix Perl with HTML.  On the other hand lie
+home-grown variable substitution solutions.  Hopefully the module can
+find a place between the two.</P>
+<P>One advantage of this module over a full HTML::Embperl-esque solution
+is that it enforces an important divide - design and programming.  By
+limiting the programmer to just using simple variables and loops in
+the HTML, the template remains accessible to designers and other
+non-perl people.  The use of HTML-esque syntax goes further to make
+the format understandable to others.  In the future this similarity
+could be used to extend existing HTML editors/analyzers to support
+HTML::Template.</P>
+<P>An advantage of this module over home-grown tag-replacement schemes is
+the support for loops.  In my work I am often called on to produce
+tables of data in html.  Producing them using simplistic HTML
+templates results in CGIs containing lots of HTML since the HTML
+itself cannot represent loops.  The introduction of loop statements in
+the HTML simplifies this situation considerably.  The designer can
+layout a single row and the programmer can fill it in as many times as
+necessary - all they must agree on is the parameter names.</P>
+<P>For all that, I think the best thing about this module is that it does
+just one thing and it does it quickly and carefully.  It doesn't try
+to replace Perl and HTML, it just augments them to interact a little
+better.  And it's pretty fast.</P>
+<P>
+<HR>
+<H1><A NAME="the tags">The Tags</A></H1>
+<P>Note: even though these tags look like HTML they are a little
+different in a couple of ways.  First, they must appear entirely on
+one line.  Second, they're allowed to ``break the rules''.  Something
+like:</P>
+<PRE>
+   &lt;IMG SRC=&quot;&lt;TMPL_VAR NAME=IMAGE_SRC&gt;&quot;&gt;</PRE>
+<P>is not really valid HTML, but it is a perfectly valid use and will
+work as planned.</P>
+<P>The ``NAME='' in the tag is optional, although for extensibility's sake I
+recommend using it.  Example - ``&lt;TMPL_LOOP LOOP_NAME&gt;'' is acceptable.</P>
+<P>If you're a fanatic about valid HTML and would like your templates
+to conform to valid HTML syntax, you may optionally type template tags
+in the form of HTML comments. This may be of use to HTML authors who
+would like to validate their templates' HTML syntax prior to
+HTML::Template processing, or who use DTD-savvy editing tools.</P>
+<PRE>
+  &lt;!-- TMPL_VAR NAME=PARAM1 --&gt;</PRE>
+<P>In order to realize a dramatic savings in bandwidth, the standard
+(non-comment) tags will be used throughout the rest of this
+documentation.</P>
+<P>
+<H2><A NAME="<tmpl_var name=parameter_name>">&lt;TMPL_VAR NAME=``PARAMETER_NAME''&gt;</A></H2>
+<P>The &lt;TMPL_VAR&gt; tag is very simple.  For each &lt;TMPL_VAR&gt; tag in the
+template you call $template-&gt;param(PARAMETER_NAME =&gt; ``VALUE'').  When
+the template is output the &lt;TMPL_VAR&gt; is replaced with the VALUE text
+you specified.  If you don't set a parameter it just gets skipped in
+the output.</P>
+<P>Optionally you can use the ``ESCAPE=HTML'' option in the tag to indicate
+that you want the value to be HTML-escaped before being returned from
+output (the old ESCAPE=1 syntax is still supported).  This means that
+the ``, &lt;, &gt;, and &amp; characters get translated into &amp;quot;, &amp;lt;, &amp;gt;
+and &amp;amp; respectively.  This is useful when you want to use a
+TMPL_VAR in a context where those characters would cause trouble.
+Example:</P>
+<PRE>
+   &lt;INPUT NAME=param TYPE=TEXT VALUE=&quot;&lt;TMPL_VAR NAME=&quot;param&quot;&gt;&quot;&gt;</PRE>
+<P>If you called <CODE>param()</CODE> with a value like sam``my you'll get in trouble
+with HTML's idea of a double-quote.  On the other hand, if you use
+ESCAPE=HTML, like this:</P>
+<PRE>
+   &lt;INPUT NAME=param TYPE=TEXT VALUE=&quot;&lt;TMPL_VAR ESCAPE=HTML NAME=&quot;param&quot;&gt;&quot;&gt;</PRE>
+<P>You'll get what you wanted no matter what value happens to be passed in for
+param.  You can also write ESCAPE=``HTML'', ESCAPE='HTML' and ESCAPE='1'.
+Substitute a 0 for the HTML and you turn off escaping, which is the default
+anyway.</P>
+<P>There is also the ``ESCAPE=URL'' option which may be used for VARs that
+populate a URL.  It will do URL escaping, like replacing ' ' with '+'
+and '/' with '%2F'.</P>
+<P>
+<H2><A NAME="<tmpl_loop name=loop_name> </tmpl_loop>">&lt;TMPL_LOOP NAME=``LOOP_NAME''&gt; &lt;/TMPL_LOOP&gt;</A></H2>
+<P>The &lt;TMPL_LOOP&gt; tag is a bit more complicated.  The &lt;TMPL_LOOP&gt; tag
+allows you to delimit a section of text and give it a name.  Inside
+the &lt;TMPL_LOOP&gt; you place &lt;TMPL_VAR&gt;s.  Now you pass to <CODE>param()</CODE> a list
+(an array ref) of parameter assignments (hash refs).  The loop
+iterates over this list and produces output from the text block for
+each pass.  Unset parameters are skipped.  Here's an example:</P>
+<PRE>
+   In the template:</PRE>
+<PRE>
+   &lt;TMPL_LOOP NAME=EMPLOYEE_INFO&gt;
+         Name: &lt;TMPL_VAR NAME=NAME&gt; &lt;P&gt;
+         Job: &lt;TMPL_VAR NAME=JOB&gt; &lt;P&gt;
+        &lt;P&gt;
+   &lt;/TMPL_LOOP&gt;</PRE>
+<PRE>
+   In the script:</PRE>
+<PRE>
+   $template-&gt;param(EMPLOYEE_INFO =&gt; [ 
+                                       { name =&gt; 'Sam', job =&gt; 'programmer' },
+                                       { name =&gt; 'Steve', job =&gt; 'soda jerk' },
+                                     ]
+                   );
+   print $template-&gt;output();</PRE>
+<P></P>
+<PRE>
+
+   The output:</PRE>
+<PRE>
+   Name: Sam &lt;P&gt;
+   Job: programmer &lt;P&gt;
+   &lt;P&gt;
+   Name: Steve &lt;P&gt;
+   Job: soda jerk &lt;P&gt;
+   &lt;P&gt;</PRE>
+<P>As you can see above the &lt;TMPL_LOOP&gt; takes a list of variable
+assignments and then iterates over the loop body producing output.</P>
+<P>Often you'll want to generate a &lt;TMPL_LOOP&gt;'s contents
+programmatically.  Here's an example of how this can be done (many
+other ways are possible!):</P>
+<PRE>
+   # a couple of arrays of data to put in a loop:
+   my @words = qw(I Am Cool);
+   my @numbers = qw(1 2 3);</PRE>
+<PRE>
+   my @loop_data = ();  # initialize an array to hold your loop</PRE>
+<PRE>
+   while (@words and @numbers) {
+     my %row_data;  # get a fresh hash for the row data</PRE>
+<PRE>
+     # fill in this row
+     $row_data{WORD} = shift @words;
+     $row_data{NUMBER} = shift @numbers;
+</PRE>
+<PRE>
+
+     # the crucial step - push a reference to this row into the loop!
+     push(@loop_data, \%row_data);
+   }</PRE>
+<PRE>
+   # finally, assign the loop data to the loop param, again with a
+   # reference:
+   $template-&gt;param(THIS_LOOP =&gt; \@loop_data);</PRE>
+<P>The above example would work with a template like:</P>
+<PRE>
+   &lt;TMPL_LOOP NAME=&quot;THIS_LOOP&quot;&gt;
+      Word: &lt;TMPL_VAR NAME=&quot;WORD&quot;&gt;&lt;BR&gt;
+      Number: &lt;TMPL_VAR NAME=&quot;NUMBER&quot;&gt;&lt;P&gt;
+   &lt;/TMPL_LOOP&gt;</PRE>
+<P>It would produce output like:</P>
+<PRE>
+   Word: I
+   Number: 1</PRE>
+<PRE>
+   Word: Am
+   Number: 2</PRE>
+<PRE>
+   Word: Cool
+   Number: 3</PRE>
+<P>&lt;TMPL_LOOP&gt;s within &lt;TMPL_LOOP&gt;s are fine and work as you would
+expect.  If the syntax for the <CODE>param()</CODE> call has you stumped, here's an
+example of a param call with one nested loop:</P>
+<PRE>
+  $template-&gt;param('ROW',[
+                          { name =&gt; 'Bobby',
+                            nicknames =&gt; [
+                                          { name =&gt; 'the big bad wolf' }, 
+                                          { name =&gt; 'He-Man' },
+                                         ],
+                          },
+                         ],
+                  );</PRE>
+<P>Basically, each &lt;TMPL_LOOP&gt; gets an array reference.  Inside the array
+are any number of hash references.  These hashes contain the
+name=&gt;value pairs for a single pass over the loop template.</P>
+<P>Inside a &lt;TMPL_LOOP&gt;, the only variables that are usable are the ones
+from the &lt;TMPL_LOOP&gt;.  The variables in the outer blocks are not
+visible within a template loop.  For the computer-science geeks among
+you, a &lt;TMPL_LOOP&gt; introduces a new scope much like a perl subroutine
+call.  If you want your variables to be global you can use
+'global_vars' option to new described below.</P>
+<P>
+<H2><A NAME="<tmpl_include name=filename.tmpl>">&lt;TMPL_INCLUDE NAME=``filename.tmpl''&gt;</A></H2>
+<P>This tag includes a template directly into the current template at the
+point where the tag is found.  The included template contents are used
+exactly as if its contents were physically included in the master
+template.</P>
+<P>The file specified can be a full path - beginning with a '/'.  If it
+isn't a full path, the path to the enclosing file is tried first.
+After that the path in the environment variable HTML_TEMPLATE_ROOT is
+tried next, if it exists.  Next, the ``path'' <CODE>new()</CODE> option is consulted.
+As a final attempt, the filename is passed to <CODE>open()</CODE> directly.  See
+below for more information on HTML_TEMPLATE_ROOT and the ``path'' option
+to new().</P>
+<P>As a protection against infinitly recursive includes, an arbitary
+limit of 10 levels deep is imposed.  You can alter this limit with the
+``max_includes'' option.  See the entry for the ``max_includes'' option
+below for more details.</P>
+<P>
+<H2><A NAME="<tmpl_if name=control_parameter_name> </tmpl_if>">&lt;TMPL_IF NAME=``CONTROL_PARAMETER_NAME''&gt; &lt;/TMPL_IF&gt;</A></H2>
+<P>The &lt;TMPL_IF&gt; tag allows you to include or not include a block of the
+template based on the value of a given parameter name.  If the
+parameter is given a value that is true for Perl - like '1' - then the
+block is included in the output.  If it is not defined, or given a
+false value - like '0' - then it is skipped.  The parameters are
+specified the same way as with TMPL_VAR.</P>
+<P>Example Template:</P>
+<PRE>
+   &lt;TMPL_IF NAME=&quot;BOOL&quot;&gt;
+     Some text that only gets displayed if BOOL is true!
+   &lt;/TMPL_IF&gt;</PRE>
+<P>Now if you call $template-&gt;param(BOOL =&gt; 1) then the above block will
+be included by output.</P>
+<P>&lt;TMPL_IF&gt; &lt;/TMPL_IF&gt; blocks can include any valid HTML::Template
+construct - VARs and LOOPs and other IF/ELSE blocks.  Note, however,
+that intersecting a &lt;TMPL_IF&gt; and a &lt;TMPL_LOOP&gt; is invalid.</P>
+<PRE>
+   Not going to work:
+   &lt;TMPL_IF BOOL&gt;
+      &lt;TMPL_LOOP SOME_LOOP&gt;
+   &lt;/TMPL_IF&gt;
+      &lt;/TMPL_LOOP&gt;</PRE>
+<P>If the name of a TMPL_LOOP is used in a TMPL_IF, the IF block will
+output if the loop has at least one row.  Example:</P>
+<PRE>
+  &lt;TMPL_IF LOOP_ONE&gt;
+    This will output if the loop is not empty.
+  &lt;/TMPL_IF&gt;</PRE>
+<PRE>
+  &lt;TMPL_LOOP LOOP_ONE&gt;
+    ....
+  &lt;/TMPL_LOOP&gt;</PRE>
+<P>WARNING: Much of the benefit of HTML::Template is in decoupling your
+Perl and HTML.  If you introduce numerous cases where you have
+TMPL_IFs and matching Perl if()s, you will create a maintenance
+problem in keeping the two synchronized.  I suggest you adopt the
+practice of only using TMPL_IF if you can do so without requiring a
+matching <CODE>if()</CODE> in your Perl code.</P>
+<P>
+<H2><A NAME="<tmpl_else>">&lt;TMPL_ELSE&gt;</A></H2>
+<P>You can include an alternate block in your TMPL_IF block by using
+TMPL_ELSE.  NOTE: You still end the block with &lt;/TMPL_IF&gt;, not
+&lt;/TMPL_ELSE&gt;!
+</P>
+<PRE>
+
+   Example:</PRE>
+<PRE>
+   &lt;TMPL_IF BOOL&gt;
+     Some text that is included only if BOOL is true
+   &lt;TMPL_ELSE&gt;
+     Some text that is included only if BOOL is false
+   &lt;/TMPL_IF&gt;</PRE>
+<P>
+<H2><A NAME="<tmpl_unless name=control_parameter_name> </tmpl_unless>">&lt;TMPL_UNLESS NAME=``CONTROL_PARAMETER_NAME''&gt; &lt;/TMPL_UNLESS&gt;</A></H2>
+<P>This tag is the opposite of &lt;TMPL_IF&gt;.  The block is output if the
+CONTROL_PARAMETER is set false or not defined.  You can use
+&lt;TMPL_ELSE&gt; with &lt;TMPL_UNLESS&gt; just as you can with &lt;TMPL_IF&gt;.</P>
+<PRE>
+  Example:</PRE>
+<PRE>
+  &lt;TMPL_UNLESS BOOL&gt;
+    Some text that is output only if BOOL is FALSE.
+  &lt;TMPL_ELSE&gt;
+    Some text that is output only if BOOL is TRUE.
+  &lt;/TMPL_UNLESS&gt;</PRE>
+<P>If the name of a TMPL_LOOP is used in a TMPL_UNLESS, the UNLESS block
+output if the loop has zero rows.</P>
+<PRE>
+  &lt;TMPL_UNLESS LOOP_ONE&gt;
+    This will output if the loop is empty.
+  &lt;/TMPL_UNLESS&gt;
+</PRE>
+<PRE>
+
+  &lt;TMPL_LOOP LOOP_ONE&gt;
+    ....
+  &lt;/TMPL_LOOP&gt;</PRE>
+<P>
+<HR>
+<H1><A NAME="methods">Methods</A></H1>
+<P>
+<H2><A NAME="new()"><CODE>new()</CODE></A></H2>
+<P>Call <CODE>new()</CODE> to create a new Template object:</P>
+<PRE>
+  my $template = HTML::Template-&gt;new( filename =&gt; 'file.tmpl', 
+                                      option =&gt; 'value' 
+                                    );</PRE>
+<P>You must call <CODE>new()</CODE> with at least one name =&gt; value pair specifying how
+to access the template text.  You can use ``filename =&gt; 'file.tmpl''' to
+specify a filename to be opened as the template.  Alternately you can
+use:</P>
+<PRE>
+  my $t = HTML::Template-&gt;new( scalarref =&gt; $ref_to_template_text, 
+                               option =&gt; 'value' 
+                             );</PRE>
+<P>and</P>
+<PRE>
+  my $t = HTML::Template-&gt;new( arrayref =&gt; $ref_to_array_of_lines , 
+                               option =&gt; 'value' 
+                             );</PRE>
+<P>These initialize the template from in-memory resources.  In almost
+every case you'll want to use the filename parameter.  If you're
+worried about all the disk access from reading a template file just
+use mod_perl and the cache option detailed below.</P>
+<P>The three <CODE>new()</CODE> calling methods can also be accessed as below, if you
+prefer.</P>
+<PRE>
+  my $t = HTML::Template-&gt;new_file('file.tmpl', option =&gt; 'value');</PRE>
+<PRE>
+  my $t = HTML::Template-&gt;new_scalar_ref($ref_to_template_text, 
+                                        option =&gt; 'value');</PRE>
+<PRE>
+  my $t = HTML::Template-&gt;new_array_ref($ref_to_array_of_lines, 
+                                       option =&gt; 'value');</PRE>
+<P>And as a final option, for those that might prefer it, you can call new as:</P>
+<PRE>
+  my $t = HTML::Template-&gt;new(type =&gt; 'filename', 
+                              source =&gt; 'file.tmpl');</PRE>
+<P>Which works for all three of the source types.</P>
+<P>If the environment variable HTML_TEMPLATE_ROOT is set and your
+filename doesn't begin with /, then the path will be relative to the
+value of $HTML_TEMPLATE_ROOT.  Example - if the environment variable
+HTML_TEMPLATE_ROOT is set to ``/home/sam'' and I call
+HTML::Template-&gt;<CODE>new()</CODE> with filename set to ``sam.tmpl'', the
+HTML::Template will try to open ``/home/sam/sam.tmpl'' to access the
+template file.  You can also affect the search path for files with the
+``path'' option to <CODE>new()</CODE> - see below for more information.</P>
+<P>You can modify the Template object's behavior with new.  These options
+are available:</P>
+<UL>
+<LI>
+die_on_bad_params - if set to 0 the module will let you call
+$template-&gt;param(param_name =&gt; 'value') even if 'param_name' doesn't
+exist in the template body.  Defaults to 1.
+<P></P>
+<LI>
+strict - if set to 0 the module will allow things that look like they might be TMPL_* tags to get by without dieing.  Example:
+<PRE>
+   &lt;TMPL_HUH NAME=ZUH&gt;</PRE>
+<P>Would normally cause an error, but if you call new with strict =&gt; 0,
+HTML::Template will ignore it.  Defaults to 1.</P>
+<P></P>
+<LI>
+cache - if set to 1 the module will cache in memory the parsed
+templates based on the filename parameter and modification date of the
+file.  This only applies to templates opened with the filename
+parameter specified, not scalarref or arrayref templates.  Caching
+also looks at the modification times of any files included using
+&lt;TMPL_INCLUDE&gt; tags, but again, only if the template is opened with
+filename parameter.
+<P>This is mainly of use in a persistent environment like
+Apache/mod_perl.  It has absolutely no benefit in a normal CGI
+environment since the script is unloaded from memory after every
+request.  For a cache that does work for normal CGIs see the
+'shared_cache' option below.</P>
+<P>Note that different <CODE>new()</CODE> parameter settings do not cause a cache
+refresh, only a change in the modification time of the template will
+trigger a cache refresh.  For most usages this is fine.  My simplistic
+testing shows that using cache yields a 90% performance increase under
+mod_perl.  Cache defaults to 0.</P>
+<P></P>
+<LI>
+shared_cache - if set to 1 the module will store its cache in shared
+memory using the IPC::SharedCache module (available from CPAN).  The
+effect of this will be to maintain a single shared copy of each parsed
+template for all instances of HTML::Template to use.  This can be a
+significant reduction in memory usage in a multiple server
+environment.  As an example, on one of our systems we use 4MB of
+template cache and maintain 25 httpd processes - shared_cache results
+in saving almost 100MB!  Of course, some reduction in speed versus
+normal caching is to be expected.  Another difference between normal
+caching and shared_cache is that shared_cache will work in a CGI
+environment - normal caching is only useful in a persistent
+environment like Apache/mod_perl.
+<P>By default HTML::Template uses the IPC key 'TMPL' as a shared root
+segment (0x4c504d54 in hex), but this can be changed by setting the
+'ipc_key' <CODE>new()</CODE> parameter to another 4-character or integer key.
+Other options can be used to affect the shared memory cache correspond
+to IPC::SharedCache options - ipc_mode, ipc_segment_size and
+ipc_max_size.  See <A HREF="/IPC/SharedCache.html">the IPC::SharedCache manpage</A> for a description of how these
+work - in most cases you shouldn't need to change them from the
+defaults.</P>
+<P>For more information about the shared memory cache system used by
+HTML::Template see <A HREF="/IPC/SharedCache.html">the IPC::SharedCache manpage</A>.</P>
+<P></P>
+<LI>
+double_cache - if set to 1 the module will use a combination of
+shared_cache and normal cache mode for the best possible caching.  Of
+course, it also uses the most memory of all the cache modes.  All the
+same ipc_* options that work with shared_cache apply to double_cache
+as well.  By default double_cache is off.
+<P></P>
+<LI>
+blind_cache - if set to 1 the module behaves exactly as with normal
+caching but does not check to see if the file has changed on each
+request.  This option should be used with caution, but could be of use
+on high-load servers.  My tests show blind_cache performing only 1 to
+2 percent faster than cache under mod_perl.
+<P>NOTE: Combining this option with shared_cache can result in stale
+templates stuck permanently in shared memory!</P>
+<P></P>
+<LI>
+file_cache - if set to 1 the module will store its cache in a file
+using the Storable module.  It uses no additional memory, and my
+simplistic testing shows that it yields a 50% performance advantage.
+Like shared_cache, it will work in a CGI environment. Default is 0.
+<P>If you set this option you must set the ``file_cache_dir'' option.  See
+below for details.</P>
+<P>NOTE: Storable using <CODE>flock()</CODE> to ensure safe access to cache files.
+Using file_cache on a system or filesystem (NFS) without <CODE>flock()</CODE>
+support is dangerous.</P>
+<P></P>
+<LI>
+file_cache_dir - sets the directory where the module will store the
+cache files if file_cache is enabled.  Your script will need write
+permissions to this directory.  You'll also need to make sure the
+sufficient space is available to store the cache files.
+<P></P>
+<LI>
+file_cache_dir_mode - sets the file mode for newly created file_cache
+directories and subdirectories.  Defaults to 0700 for security but
+this may be inconvenient if you do not have access to the account
+running the webserver.
+<P></P>
+<LI>
+double_file_cache - if set to 1 the module will use a combination of
+file_cache and normal cache mode for the best possible caching.  The
+file_cache_* options that work with file_cache apply to double_file_cache
+as well.  By default double_file_cache is 0.
+<P></P>
+<LI>
+associate - this option allows you to inherit the parameter values
+from other objects.  The only requirement for the other object is that
+it have a <CODE>param()</CODE> method that works like HTML::Template's param().  A
+good candidate would be a CGI.pm query object.  Example:
+<PRE>
+  my $query = new CGI;
+  my $template = HTML::Template-&gt;new(filename =&gt; 'template.tmpl',
+                                     associate =&gt; $query);</PRE>
+<P>Now, $template-&gt;<CODE>output()</CODE> will act as though</P>
+<PRE>
+  $template-&gt;param('FormField', $cgi-&gt;param('FormField'));</PRE>
+<P>had been specified for each key/value pair that would be provided by
+the $cgi-&gt;<CODE>param()</CODE> method.  Parameters you set directly take precedence
+over associated parameters.</P>
+<P>You can specify multiple objects to associate by passing an anonymous
+array to the associate option.  They are searched for parameters in
+the order they appear:</P>
+<PRE>
+  my $template = HTML::Template-&gt;new(filename =&gt; 'template.tmpl',
+                                     associate =&gt; [$query, $other_obj]);</PRE>
+<P>The old <CODE>associateCGI()</CODE> call is still supported, but should be
+considered obsolete.</P>
+<P>NOTE: The parameter names are matched in a case-insensitve manner.  If
+you have two parameters in a CGI object like 'NAME' and 'Name' one
+will be chosen randomly by associate.  This behavior can be changed by
+the following option.</P>
+<P></P>
+<LI>
+case_sensitive - setting this option to true causes HTML::Template to
+treat template variable names case-sensitively.  The following example
+would only set one parameter without the ``case_sensitive'' option:
+<PRE>
+  my $template = HTML::Template-&gt;new(filename =&gt; 'template.tmpl',
+                                     case_sensitive =&gt; 1);
+  $template-&gt;param(
+    FieldA =&gt; 'foo',
+    fIELDa =&gt; 'bar',
+  );</PRE>
+<P>This option defaults to off.</P>
+<P></P>
+<LI>
+loop_context_vars - when this parameter is set to true (it is false by
+default) four loop context variables are made available inside a loop:
+__FIRST__, __LAST__, __INNER__, __ODD__.  They can be used with
+&lt;TMPL_IF&gt;, &lt;TMPL_UNLESS&gt; and &lt;TMPL_ELSE&gt; to control how a loop is
+output.  Example:
+<PRE>
+   &lt;TMPL_LOOP NAME=&quot;FOO&quot;&gt;
+      &lt;TMPL_IF NAME=&quot;__FIRST__&quot;&gt;
+        This only outputs on the first pass.
+      &lt;/TMPL_IF&gt;</PRE>
+<PRE>
+      &lt;TMPL_IF NAME=&quot;__ODD__&quot;&gt;
+        This outputs every other pass, on the odd passes.
+      &lt;/TMPL_IF&gt;</PRE>
+<PRE>
+      &lt;TMPL_UNLESS NAME=&quot;__ODD__&quot;&gt;
+        This outputs every other pass, on the even passes.
+      &lt;/TMPL_IF&gt;</PRE>
+<PRE>
+      &lt;TMPL_IF NAME=&quot;__INNER__&quot;&gt;
+        This outputs on passes that are neither first nor last.
+      &lt;/TMPL_IF&gt;</PRE>
+<PRE>
+      &lt;TMPL_IF NAME=&quot;__LAST__&quot;&gt;
+        This only outputs on the last pass.
+      &lt;TMPL_IF&gt;
+   &lt;/TMPL_LOOP&gt;</PRE>
+<P>One use of this feature is to provide a ``separator'' similar in effect
+to the perl function join().  Example:</P>
+<PRE>
+   &lt;TMPL_LOOP FRUIT&gt;
+      &lt;TMPL_IF __LAST__&gt; and &lt;/TMPL_IF&gt;
+      &lt;TMPL_VAR KIND&gt;&lt;TMPL_UNLESS __LAST__&gt;, &lt;TMPL_ELSE&gt;.&lt;/TMPL_UNLESS&gt;
+   &lt;/TMPL_LOOP&gt;</PRE>
+<P>Would output (in a browser) something like:</P>
+<PRE>
+  Apples, Oranges, Brains, Toes, and Kiwi.</PRE>
+<P>Given an appropriate <CODE>param()</CODE> call, of course.  NOTE: A loop with only
+a single pass will get both __FIRST__ and __LAST__ set to true, but
+not __INNER__.</P>
+<P></P>
+<LI>
+path - you can set this variable with a list of paths to search for
+files specified with the ``filename'' option to <CODE>new()</CODE> and for files
+included with the &lt;TMPL_INCLUDE&gt; tag.  This list is only consulted
+when the filename is relative.  The HTML_TEMPLATE_ROOT environment
+variable is always tried first if it exists.  In the case of a
+&lt;TMPL_INCLUDE&gt; file, the path to the including file is also tried
+before path is consulted.
+<P>Example:</P>
+<PRE>
+   my $template = HTML::Template-&gt;new( filename =&gt; 'file.tmpl',
+                                       path =&gt; [ '/path/to/templates',
+                                                 '/alternate/path'
+                                               ]
+                                      );</PRE>
+<P>NOTE: the paths in the path list must be expressed as UNIX paths,
+separated by the forward-slash character ('/').</P>
+<P></P>
+<LI>
+no_includes - set this option to 1 to disallow the &lt;TMPL_INCLUDE&gt; tag
+in the template file.  This can be used to make opening untrusted
+templates <STRONG>slightly</STRONG> less dangerous.  Defaults to 0.
+<P></P>
+<LI>
+max_includes - set this variable to determine the maximum depth that
+includes can reach.  Set to 10 by default.  Including files to a depth
+greater than this value causes an error message to be displayed.  Set
+to 0 to disable this protection.
+<P></P>
+<LI>
+search_path_on_include - if set to a true value the module will search
+from the top of the array of paths specified by the path option on
+every &lt;TMPL_INCLUDE&gt; and use the first matching template found.  The
+normal behavior is to look only in the current directory for a
+template to include.  Defaults to 0.
+<P></P>
+<LI>
+global_vars - normally variables declared outside a loop are not
+available inside a loop.  This option makes &lt;TMPL_VAR&gt;s like global
+variables in Perl - they have unlimited scope.  This option also
+affects &lt;TMPL_IF&gt; and &lt;TMPL_UNLESS&gt;.
+<P>Example:</P>
+<PRE>
+  This is a normal variable: &lt;TMPL_VAR NORMAL&gt;.&lt;P&gt;</PRE>
+<PRE>
+  &lt;TMPL_LOOP NAME=FROOT_LOOP&gt;
+     Here it is inside the loop: &lt;TMPL_VAR NORMAL&gt;&lt;P&gt;
+  &lt;/TMPL_LOOP&gt;</PRE>
+<P>Normally this wouldn't work as expected, since &lt;TMPL_VAR NORMAL&gt;'s
+value outside the loop is not available inside the loop.</P>
+<P></P>
+<LI>
+filter - this option allows you to specify a filter for your template
+files.  A filter is a subroutine that will be called after
+HTML::Template reads your template file but before it starts parsing
+template tags.
+<P>In the most simple usage, you simply assign a code reference to the
+filter parameter.  This subroutine will recieve a single arguement - a
+reference to a string containing the template file text.  Here is an
+example that accepts templates with tags that look like ``!!!ZAP_VAR
+FOO!!!'' and transforms them into HTML::Template tags:</P>
+<PRE>
+   my $filter = sub {
+     my $text_ref = shift;
+     $$text_ref =~ s/!!!ZAP_(.*?)!!!/&lt;TMPL_$1&gt;/g;
+   }</PRE>
+<PRE>
+   # open zap.tmpl using the above filter
+   my $template = HTML::Template-&gt;new(filename =&gt; 'zap.tmpl',
+                                      filter =&gt; $filter);</PRE>
+<P>More complicated usages are possible.  You can request that your
+filter receieve the template text as an array of lines rather than as
+a single scalar.  To do that you need to specify your filter using a
+hash-ref.  In this form you specify the filter using the ``sub'' key and
+the desired argument format using the ``format'' key.  The available
+formats are ``scalar'' and ``array''.</P>
+<PRE>
+   my $template = HTML::Template-&gt;new(filename =&gt; 'zap.tmpl',
+                                      filter =&gt; { sub =&gt; $filter,
+                                                  format =&gt; 'array' });</PRE>
+<P>Using the 'array' format is likely to be more efficient since this is
+how HTML::Template stores the template text internally.  This may
+change in the future.</P>
+<P>You may also have multiple filters.  This allows simple filters to be
+combined for more elaborate functionality.  To do this you specify an
+array of filters.  The filters are applied in the order they are
+specified.</P>
+<PRE>
+   my $template = HTML::Template-&gt;new(filename =&gt; 'zap.tmpl',
+                                      filter =&gt; [ 
+                                           { sub =&gt; \&amp;decompress,
+                                             format =&gt; 'scalar' },
+                                           { sub =&gt; \&amp;remove_spaces,
+                                             format =&gt; 'array' }
+                                        ]);</PRE>
+<P>The specified filters will be called for any TMPL_INCLUDEed files just
+as they are for the main template file.</P>
+<P></P>
+<LI>
+vanguard_compatibility_mode - if set to 1 the module will expect to
+see &lt;TMPL_VAR&gt;s that look like %NAME% in addition to the standard
+syntax.  Also sets die_on_bad_params =&gt; 0.  If you're not at Vanguard
+Media trying to use an old format template don't worry about this one.
+Defaults to 0.
+<P></P>
+<LI>
+debug - if set to 1 the module will write random debugging information
+to STDERR.  Defaults to 0.
+<P></P>
+<LI>
+stack_debug - if set to 1 the module will use Data::Dumper to print
+out the contents of the parse_stack to STDERR.  Defaults to 0.
+<P></P>
+<LI>
+cache_debug - if set to 1 the module will send information on cache
+loads, hits and misses to STDERR.  Defaults to 0.
+<P></P>
+<LI>
+shared_cache_debug - if set to 1 the module will turn on the debug
+option in IPC::SharedCache - see <A HREF="/IPC/SharedCache.html">the IPC::SharedCache manpage</A> for
+details. Defaults to 0.
+<P></P>
+<LI>
+memory_debug - if set to 1 the module will send information on cache
+memory usage to STDERR.  Requires the GTop module.  Defaults to 0.
+<P></P></UL>
+<P>
+<H2><A NAME="param">param</A></H2>
+<P><CODE>param()</CODE> can be called in a number of ways</P>
+<P>1) To return a list of parameters in the template :</P>
+<PRE>
+   my @parameter_names = $self-&gt;param();</PRE>
+<P>2) To return the value set to a param :</P>
+<PRE>
+   my $value = $self-&gt;param('PARAM');</PRE>
+<P>3) To set the value of a parameter :</P>
+<PRE>
+      # For simple TMPL_VARs:
+      $self-&gt;param(PARAM =&gt; 'value');</PRE>
+<PRE>
+      # with a subroutine reference that gets called to get the value of
+      # the scalar.
+      $self-&gt;param(PARAM =&gt; sub { return 'value' });</PRE>
+<PRE>
+      # And TMPL_LOOPs:
+      $self-&gt;param(LOOP_PARAM =&gt; 
+                   [ 
+                    { PARAM =&gt; VALUE_FOR_FIRST_PASS, ... }, 
+                    { PARAM =&gt; VALUE_FOR_SECOND_PASS, ... } 
+                    ...
+                   ]
+                  );</PRE>
+<P>4) To set the value of a a number of parameters :</P>
+<PRE>
+     # For simple TMPL_VARs:
+     $self-&gt;param(PARAM =&gt; 'value', 
+                  PARAM2 =&gt; 'value'
+                 );</PRE>
+<PRE>
+      # And with some TMPL_LOOPs:
+      $self-&gt;param(PARAM =&gt; 'value', 
+                   PARAM2 =&gt; 'value',
+                   LOOP_PARAM =&gt; 
+                   [ 
+                    { PARAM =&gt; VALUE_FOR_FIRST_PASS, ... }, 
+                    { PARAM =&gt; VALUE_FOR_SECOND_PASS, ... } 
+                    ...
+                   ],
+                   ANOTHER_LOOP_PARAM =&gt; 
+                   [ 
+                    { PARAM =&gt; VALUE_FOR_FIRST_PASS, ... }, 
+                    { PARAM =&gt; VALUE_FOR_SECOND_PASS, ... } 
+                    ...
+                   ]
+                  );</PRE>
+<P>5) To set the value of a a number of parameters using a hash-ref :</P>
+<PRE>
+      $self-&gt;param(
+                   { 
+                      PARAM =&gt; 'value', 
+                      PARAM2 =&gt; 'value',
+                      LOOP_PARAM =&gt; 
+                      [ 
+                        { PARAM =&gt; VALUE_FOR_FIRST_PASS, ... }, 
+                        { PARAM =&gt; VALUE_FOR_SECOND_PASS, ... } 
+                        ...
+                      ],
+                      ANOTHER_LOOP_PARAM =&gt; 
+                      [ 
+                        { PARAM =&gt; VALUE_FOR_FIRST_PASS, ... }, 
+                        { PARAM =&gt; VALUE_FOR_SECOND_PASS, ... } 
+                        ...
+                      ]
+                    }
+                   );</PRE>
+<P>
+<H2><A NAME="clear_params()"><CODE>clear_params()</CODE></A></H2>
+<P>Sets all the parameters to undef.  Useful internally, if nowhere else!</P>
+<P>
+<H2><A NAME="output()"><CODE>output()</CODE></A></H2>
+<P><CODE>output()</CODE> returns the final result of the template.  In most situations
+you'll want to print this, like:</P>
+<PRE>
+   print $template-&gt;output();</PRE>
+<P>When output is called each occurrence of &lt;TMPL_VAR NAME=name&gt; is
+replaced with the value assigned to ``name'' via param().  If a named
+parameter is unset it is simply replaced with ''.  &lt;TMPL_LOOPS&gt; are
+evaluated once per parameter set, accumlating output on each pass.</P>
+<P>Calling <CODE>output()</CODE> is guaranteed not to change the state of the
+Template object, in case you were wondering.  This property is mostly
+important for the internal implementation of loops.</P>
+<P>You may optionally supply a filehandle to print to automatically as
+the template is generated.  This may improve performance and lower
+memory consumption.  Example:</P>
+<PRE>
+   $template-&gt;output(print_to =&gt; *STDOUT);</PRE>
+<P>The return value is undefined when using the ``print_to'' option.</P>
+<P>
+<H2><A NAME="query()"><CODE>query()</CODE></A></H2>
+<P>This method allow you to get information about the template structure.
+It can be called in a number of ways.  The simplest usage of query is
+simply to check whether a parameter name exists in the template, using
+the <CODE>name</CODE> option:</P>
+<PRE>
+  if ($template-&gt;query(name =&gt; 'foo')) {
+    # do something if a varaible of any type 
+    # named FOO is in the template
+  }</PRE>
+<P>This same usage returns the type of the parameter.  The type is the
+same as the tag minus the leading 'TMPL_'.  So, for example, a
+TMPL_VAR parameter returns 'VAR' from query().</P>
+<PRE>
+  if ($template-&gt;query(name =&gt; 'foo') eq 'VAR') {
+    # do something if FOO exists and is a TMPL_VAR
+  }</PRE>
+<P>Note that the variables associated with TMPL_IFs and TMPL_UNLESSs will
+be identified as 'VAR' unless they are also used in a TMPL_LOOP, in
+which case they will return 'LOOP'.</P>
+<P><CODE>query()</CODE> also allows you to get a list of parameters inside a loop
+(and inside loops inside loops).  Example loop:</P>
+<PRE>
+   &lt;TMPL_LOOP NAME=&quot;EXAMPLE_LOOP&quot;&gt;
+     &lt;TMPL_VAR NAME=&quot;BEE&quot;&gt;
+     &lt;TMPL_VAR NAME=&quot;BOP&quot;&gt;
+     &lt;TMPL_LOOP NAME=&quot;EXAMPLE_INNER_LOOP&quot;&gt;
+       &lt;TMPL_VAR NAME=&quot;INNER_BEE&quot;&gt;
+       &lt;TMPL_VAR NAME=&quot;INNER_BOP&quot;&gt;
+     &lt;/TMPL_LOOP&gt;
+   &lt;/TMPL_LOOP&gt;</PRE>
+<P>And some query calls:
+</P>
+<PRE>
+
+  # returns 'LOOP'
+  $type = $template-&gt;query(name =&gt; 'EXAMPLE_LOOP');</PRE>
+<PRE>
+
+  # returns ('bop', 'bee', 'example_inner_loop')
+  @param_names = $template-&gt;query(loop =&gt; 'EXAMPLE_LOOP');</PRE>
+<PRE>
+  # both return 'VAR'
+  $type = $template-&gt;query(name =&gt; ['EXAMPLE_LOOP', 'BEE']);
+  $type = $template-&gt;query(name =&gt; ['EXAMPLE_LOOP', 'BOP']);</PRE>
+<PRE>
+  # and this one returns 'LOOP'
+  $type = $template-&gt;query(name =&gt; ['EXAMPLE_LOOP', 
+                                    'EXAMPLE_INNER_LOOP']);
+</PRE>
+<PRE>
+
+  # and finally, this returns ('inner_bee', 'inner_bop')
+  @inner_param_names = $template-&gt;query(loop =&gt; ['EXAMPLE_LOOP',
+                                                 'EXAMPLE_INNER_LOOP']);</PRE>
+<PRE>
+  # for non existent parameter names you get undef
+  # this returns undef.
+  $type = $template-&gt;query(name =&gt; 'DWEAZLE_ZAPPA');</PRE>
+<PRE>
+  # calling loop on a non-loop parameter name will cause an error.
+  # this dies:
+  $type = $template-&gt;query(loop =&gt; 'DWEAZLE_ZAPPA');</PRE>
+<P>As you can see above the <CODE>loop</CODE> option returns a list of parameter
+names and both <CODE>name</CODE> and <CODE>loop</CODE> take array refs in order to refer
+to parameters inside loops.  It is an error to use <CODE>loop</CODE> with a
+parameter that is not a loop.</P>
+<P>Note that all the names are returned in lowercase and the types are
+uppercase.</P>
+<P>Just like <CODE>param()</CODE>, <CODE>query()</CODE> with no arguements returns all the
+parameter names in the template at the top level.</P>
+<P>
+<HR>
+<H1><A NAME="frequently asked questions">FREQUENTLY ASKED QUESTIONS</A></H1>
+<P>In the interest of greater understanding I've started a FAQ section of
+the perldocs.  Please look in here before you send me email.</P>
+<P>1) Is there a place to go to discuss HTML::Template and/or get help?</P>
+<P>There's a mailing-list for HTML::Template at <A HREF="mailto:htmltmpl@lists.vm.com.">htmltmpl@lists.vm.com.</A>
+Send a blank message to <A HREF="mailto:htmltmpl-subscribe@lists.vm.com">htmltmpl-subscribe@lists.vm.com</A> to join!</P>
+<P>2) I want support for &lt;TMPL_XXX&gt;!  How about it?</P>
+<P>Maybe.  I definitely encourage people to discuss their ideas for
+HTML::Template on the mailing list.  Please be ready to explain to me
+how the new tag fits in with HTML::Template's mission to provide a
+fast, lightweight system for using HTML templates.</P>
+<P>NOTE: Offering to program said addition and provide it in the form of
+a patch to the most recent version of HTML::Template will definitely
+have a softening effect on potential opponents!</P>
+<P>3) I found a bug, can you fix it?</P>
+<P>That depends.  Did you send me the VERSION of HTML::Template, a test
+script and a test template?  If so, then almost certainly.</P>
+<P>If you're feeling really adventurous, HTML::Template has a publically
+available CVS server.  See below for more information in the PUBLIC
+CVS SERVER section.</P>
+<P>4) &lt;TMPL_VAR&gt;s from the main template aren't working inside a &lt;TMPL_LOOP&gt;!  Why?</P>
+<P>This is the intended behavior.  &lt;TMPL_LOOP&gt; introduces a separate
+scope for &lt;TMPL_VAR&gt;s much like a subroutine call in Perl introduces a
+separate scope for ``my'' variables.</P>
+<P>If you want your &lt;TMPL_VAR&gt;s to be global you can set the
+'global_vars' option when you call new().  See above for documentation
+of the 'global_vars' <CODE>new()</CODE> option.</P>
+<P>5) Why do you use /[Tt]/ instead of /t/i?  It's so ugly!</P>
+<P>Simple - the case-insensitive match switch is very inefficient.
+According to _Mastering_Regular_Expressions_ from O'Reilly Press,
+/[Tt]/ is faster and more space efficient than /t/i - by as much as
+double against long strings.  //i essentially does a <CODE>lc()</CODE> on the
+string and keeps a temporary copy in memory.</P>
+<P>When this changes, and it is in the 5.6 development series, I will
+gladly use //i.  Believe me, I realize [Tt] is hideously ugly.</P>
+<P>6) How can I pre-load my templates using cache-mode and mod_perl?</P>
+<P>Add something like this to your startup.pl:</P>
+<PRE>
+   use HTML::Template;
+   use File::Find;</PRE>
+<PRE>
+   print STDERR &quot;Pre-loading HTML Templates...\n&quot;;
+   find(
+        sub {
+          return unless /\.tmpl$/;
+          HTML::Template-&gt;new(
+                              filename =&gt; &quot;$File::Find::dir/$_&quot;,
+                              cache =&gt; 1,
+                             );
+        },
+        '/path/to/templates',
+        '/another/path/to/templates/'
+      );</PRE>
+<P>Note that you'll need to modify the ``return unless'' line to specify
+the extension you use for your template files - I use .tmpl, as you
+can see.  You'll also need to specify the path to your template files.</P>
+<P>One potential problem: the ``/path/to/templates/'' must be EXACTLY the
+same path you use when you call HTML::Template-&gt;new().  Otherwise the
+cache won't know they're the same file and will load a new copy -
+instead getting a speed increase, you'll double your memory usage.  To
+find out if this is happening set cache_debug =&gt; 1 in your application
+code and look for ``CACHE MISS'' messages in the logs.</P>
+<P>7) What characters are allowed in TMPL_* NAMEs?</P>
+<P>Numbers, letters, '.', '/', '+', '-' and '_'.</P>
+<P>8) How can I execute a program from inside my template?</P>
+<P>Short answer: you can't.  Longer answer: you shouldn't since this
+violates the fundamental concept behind HTML::Template - that design
+and code should be seperate.</P>
+<P>But, inevitably some people still want to do it.  At times it has even
+seemed that HTML::Template development might split over this issue, so
+I will attempt a compromise.  Here is a method you can use to allow
+your template authors to evaluate arbitrary perl scripts from within
+the template.</P>
+<P>First, tell all your designers that when they want to run a perl
+script named ``program.pl'' they should use a tag like:</P>
+<PRE>
+  &lt;TMPL_VAR NAME=&quot;__execute_program.pl__&quot;&gt;</PRE>
+<P>Then, have all your programmers call this subroutine instead of
+calling HTML::Template::new directly.  They still use the same
+parameters, but they also get the program execution.</P>
+<PRE>
+  sub new_template {
+    # get the template object
+    my $template = HTML::Template-&gt;new(@_);
+</PRE>
+<PRE>
+
+    # find program parameters and fill them in
+    my @params = $template-&gt;param();
+    for my $param (@params) {      
+       if ($param =~ /^__execute_(.*)__$/) {
+         $template-&gt;param($param, do($1));
+       }
+    }</PRE>
+<PRE>
+    # return the template object
+    return $template;
+  }</PRE>
+<P>The programs called in this way should return a string containing
+their output.  A more complicated subroutine could be written to
+capture STDOUT from the scripts, but this one is simple enough to
+include in the FAQ.  Another improvement would be to use <CODE>query()</CODE> to
+enable program execution inside loops.</P>
+<P>9) Can I get a copy of these docs in Japanese?</P>
+<P>Yes you can.  See Kawai Takanori's translation at:</P>
+<PRE>
+   <A HREF="http://member.nifty.ne.jp/hippo2000/perltips/html/template.htm">http://member.nifty.ne.jp/hippo2000/perltips/html/template.htm</A></PRE>
+<P>
+<HR>
+<H1><A NAME="bugs">BUGS</A></H1>
+<P>I am aware of no bugs - if you find one, join the mailing list and
+tell us about it (<A HREF="mailto:htmltmpl@lists.vm.com">htmltmpl@lists.vm.com</A>)  You can join the
+HTML::Template mailing-list by sending a blank email to
+<A HREF="mailto:htmltmpl-subscribe@lists.vm.com.">htmltmpl-subscribe@lists.vm.com.</A>  Of course, you can still email me
+directly (<A HREF="mailto:sam@tregar.com">sam@tregar.com</A>) with bugs, but I reserve the right to
+forward bug reports to the mailing list.</P>
+<P>When submitting bug reports, be sure to include full details,
+including the VERSION of the module, a test script and a test template
+demonstrating the problem!</P>
+<P>If you're feeling really adventurous, HTML::Template has a publically
+available CVS server.  See below for more information in the PUBLIC
+CVS SERVER section.</P>
+<P>
+<HR>
+<H1><A NAME="credits">CREDITS</A></H1>
+<P>This module was the brain child of my boss, Jesse Erlbaum
+(<A HREF="mailto:jesse@vm.com">jesse@vm.com</A>) here at Vanguard Media.  The most original idea in this
+module - the &lt;TMPL_LOOP&gt; - was entirely his.</P>
+<P>Fixes, Bug Reports, Optimizations and Ideas have been generously
+provided by:</P>
+<PRE>
+   Richard Chen
+   Mike Blazer
+   Adriano Nagelschmidt Rodrigues
+   Andrej Mikus
+   Ilya Obshadko
+   Kevin Puetz
+   Steve Reppucci
+   Richard Dice
+   Tom Hukins
+   Eric Zylberstejn
+   David Glasser
+   Peter Marelas
+   James William Carlson
+   Frank D. Cringle
+   Winfried Koenig
+   Matthew Wickline
+   Doug Steinwand
+   Drew Taylor
+   Tobias Brox
+   Michael Lloyd
+   Simran Gambhir
+   Chris Houser &lt;chouser@bluweb.com&gt;
+   Larry Moore
+   Todd Larason
+   Jody Biggs
+   T.J. Mather
+   Martin Schroth
+   Dave Wolfe
+   uchum
+   Kawai Takanori
+   Peter Guelich
+   Chris Nokleberg
+   Ralph Corderoy
+   William Ward</PRE>
+<P>Thanks!</P>
+<P>
+<HR>
+<H1><A NAME="public cvs server">PUBLIC CVS SERVER</A></H1>
+<P>HTML::Template now has a publicly accessible CVS server provided by
+SourceForge (www.sourceforge.net).  You can access it by going to
+<A HREF="http://sourceforge.net/cvs/?group_id=1075.">http://sourceforge.net/cvs/?group_id=1075.</A>  Give it a try!</P>
+<P>
+<HR>
+<H1><A NAME="author">AUTHOR</A></H1>
+<P>Sam Tregar, <A HREF="mailto:sam@tregar.com">sam@tregar.com</A> (you can also find me on the mailing list
+at <A HREF="mailto:htmltmpl@lists.vm.com">htmltmpl@lists.vm.com</A> - join it by sending a blank message to
+<A HREF="mailto:htmltmpl-subscribe@lists.vm.com).">htmltmpl-subscribe@lists.vm.com).</A></P>
+<P>
+<HR>
+<H1><A NAME="license">LICENSE</A></H1>
+<P>HTML::Template : A module for using HTML Templates with Perl
+Copyright (C) 2000 Sam Tregar (<A HREF="mailto:sam@tregar.com">sam@tregar.com</A>)</P>
+<P>This module is free software; you can redistribute it and/or modify it
+under the terms of either:</P>
+<P>a) the GNU General Public License as published by the Free Software
+Foundation; either version 1, or (at your option) any later version,
+or</P>
+<P>b) the ``Artistic License'' which comes with this module.</P>
+<P>This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See either
+the GNU General Public License or the Artistic License for more details.</P>
+<P>You should have received a copy of the Artistic License with this
+module, in the file ARTISTIC.  If not, I'll be glad to provide one.</P>
+<P>You should have received a copy of the GNU General Public License
+along with this program; if not, write to the Free Software
+Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307
+USA</P>
+
+</BODY>
+
+</HTML>
