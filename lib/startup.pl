@@ -2,7 +2,7 @@
 use strict;
 use vars qw($q);
 
-use lib "/home/nathan/slashdot-ng/lib";
+use lib "/home/nathan/web-app-framework/lib";
 use Apache::Status;
 use Apache::Session::Postgres;
 
