@@ -10,6 +10,10 @@ sub handler {
     warn scalar(localtime)." <<ApacheHandler>> I've got this one...\n" if $DEBUG;
     my $Omni = OmniTurtle->instance();
     $Omni->fire_it_up();
+
+# Manually log in 'god' for debugging  use
+$Omni->{'user'}->{'uid'}=1;
+
     warn "fired up the machine";
     $Omni->set_cookie();
  #   $Omni->log_error('test public msg','test private msg',2,1);
@@ -25,6 +29,7 @@ sub handler {
 	    if ($Omni->{'request'}){
 		foreach my $page (keys %{$Omni->{$module}->{'pages'}}){
 		    if ($Omni->{'request'} =~m/^$page/){
+			
 			$Omni->{$module}->{'pages'}->{$page}->handler();
 		    }
 		}

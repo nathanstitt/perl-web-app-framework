@@ -43,23 +43,23 @@ sub fire_it_up {
     # add our hacked up CGI::Minimal object
     $self->{'cgi'} = new CGI::Minimal;
 
-  # add our all important database connection!
-  $self->{'sql'} = DBI->connect("DBI:Pg:dbname=slashdot-ng", "nathan", "") || die "can't connect!";
+    # add our all important database connection!
+    $self->{'sql'} = DBI->connect("DBI:Pg:dbname=slashdot-ng", "nathan", "") || die "can't connect!";
 
-  $self->{'template'} = new OmniTurtle::Template;
+    $self->{'template'} = new OmniTurtle::Template;
 
-  # get our cookies
-  $self->get_cookies();
+    # get our cookies
+    $self->get_cookies();
 
-  # set the session objects.  We actually use two sessions.  One for internal use for small varibles
-  # that are changed frequently and are shared between the apache children.
-  # The other is the user session.
-  $self->_set_sessions();
+    # set the session objects.  We actually use two sessions.  One for internal use for small varibles
+    # that are changed frequently and are shared between the apache children.
+    # The other is the user session.
+    $self->_set_sessions();
 
-  # set up our permissions object.
-  $self->{'perms'} = new OmniTurtle::UserGroups::Postgresql;
+    # set up our permissions object.
+    $self->{'perms'} = new OmniTurtle::UserGroups::Postgresql;
 
-
+    $self->{'template'} = new OmniTurtle::Template;
 
 }
 

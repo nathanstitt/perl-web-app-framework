@@ -23,7 +23,12 @@ sub handler {
     my $self = shift;
 
     my $Omni = OmniTurtle->instance();
-    $Omni->template->set_template('template.modify');
+
+    my $path = $Omni->{'request'};
+    $path =~ s/^.*?modify//;
+    $Omni->template->set_template('/template/modify');
+
+
     if ($Omni->cgi->param('template_text') && $Omni->cgi->param('template') ){
       $Omni->template->update_template($Omni->cgi->param('template'),$Omni->cgi->param('template_text'));
       $Omni->template->param(message => 'Template modified!');
@@ -31,13 +36,14 @@ sub handler {
 
     $Omni->cgi->set_header();
 
-    my @loop_data=();
-    my @row=();
+    my $template=$Omni->template->template($path);
+    $Omni->template->param
+      (
+       template_text => $template->{'template'},
+       template_name => "$path",
+      );
 
-    my $template_name=$Omni->template->get_template($Omni->cgi->param('template'));
 
-    $Omni->template->param(template_text => $template_name);
-    $Omni->template->param(template_name => $Omni->cgi->param('template'));
 
 }
 

@@ -25,16 +25,31 @@ sub handler {
     my $Omni = OmniTurtle->instance();
     $Omni->cgi->set_header();
 
+    my $path = $Omni->{'request'};
+    $path =~ s/^.*?index//;
     $Omni->template->set_template('/template/index');
-
     my @loop_data=();
     my @row=();
+    my $templates=$Omni->template->templates($path);
 
-    my $templates=$Omni->template->get_templates();
-    foreach my $row (@$templates) {
-      push (@loop_data,  { 'name' => $row->[0] });
+    foreach (keys %$templates){
+	push (@loop_data,  
+	      { 
+	       'name'      => $_,
+	       'master_id' => $templates->{$_}{'master_id'},
+	       'created'   => $templates->{$_}{'created'},
+	       'gid'       => $templates->{$_}{'master_id'},
+	       's'         => $templates->{$_}{'s'},
+	       'a'         => $templates->{$_}{'a'},
+	       'r'         => $templates->{$_}{'r'},
+	       'w'         => $templates->{$_}{'w'},
+	      }
+	     );
     }
-    $Omni->template->param(Templates => \@loop_data);
+
+    $Omni->template->param(path => $path);
+
+    $Omni->template->param(templates => \@loop_data);
 }
 
 1;

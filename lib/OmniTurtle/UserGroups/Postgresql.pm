@@ -53,10 +53,13 @@ sub permissions {
 	my $sqlstmt="select permissions($Qobject,$Quid)";
 	$permissions = $self->{'sql'}->selectrow_array($sqlstmt);
 	if ($self->{'sql'}->err){
-	    $self->error->log_error('Failed to retrieve permissions on object',"OmniTurtle::UserGroups::Postgresql::permissions, $sqlstmt" .$self->{'sql'}->errstr,2,1);
+	    $self->error->log_error
+		('Failed to retrieve permissions on object',
+		 "OmniTurtle::UserGroups::Postgresql::permissions, $sqlstmt" 
+		 .$self->{'sql'}->errstr,2,1);
 	    return;
 	} else {
-	    %perms = $self->_decode_permissions($permissions);
+	    %perms = $self->decode_permissions($permissions);
 	}
 	$self->{'cache'}->{$uid}->{$object}=\%perms;
 	return \%perms;
@@ -75,7 +78,10 @@ sub get_poid {
     }
     my $poid = $self->{'sql'}->selectrow_array($sqlstmt);
     if ($self->{'sql'}->err){
-	$self->{'error'}->log_error('Could not retrieve group',"OmniTurtle::UserGroups::Postgresql::users_group, $sqlstmt".$self->{'sql'}->errstr,2,1);
+	$self->{'error'}->log_error
+	    ('Could not retrieve group',
+	     "OmniTurtle::UserGroups::Postgresql::users_group, $sqlstmt"
+	     .$self->{'sql'}->errstr,2,1);
 	return;
     } else {
 	return $poid;
@@ -99,13 +105,19 @@ sub add_perm_object {
 	$parent_object = $self->{'sql'}->quote($parent_object);
 	my $sqlstmt = "insert into perm_objects (tid,name) values (perms_next_tid($parent_object),$object)";
 	if ( ! $self->{'sql'}->do($sqlstmt)){
-	    $self->error->log_error('Failed to add permissions object',"OmniTurtle::UserGroups::Postgresql::add_perm_object, $sqlstmt" .$self->{'sql'}->errstr,2,1);
+	    $self->error->log_error
+		('Failed to add permissions object',
+		 "OmniTurtle::UserGroups::Postgresql::add_perm_object, $sqlstmt" 
+		 .$self->{'sql'}->errstr,2,1);
 	    return;
 	} else {
 	    $sqlstmt = "select currval('perms_seq')";
 	    my $poid = $self->{'sql'}->selectrow_array($sqlstmt);
 	    if (! $poid) {
-		$self->error->log_error('Failed to add permissions object',"OmniTurtle::UserGroups::Postgresql::add_perm_object, $sqlstmt" .$self->{'sql'}->errstr,2,1);
+		$self->error->log_error
+		    ('Failed to add permissions object',
+		     "OmniTurtle::UserGroups::Postgresql::add_perm_object, $sqlstmt" 
+		     .$self->{'sql'}->errstr,2,1);
 	    }
 	    return 1;
 	}
@@ -114,6 +126,11 @@ sub add_perm_object {
 	  ('Access Denied',"OmniTurtle::UserGroups::Postgresql::add_perm_object $object under $parent_object",2,1);
     }
 }
+sub test {
+
+    return 1;
+}
+
 
 #####################################################
 # returns all groups that have permissions set on
@@ -144,7 +161,7 @@ sub group_permissions {
 	my %perms;
 	while (my @row = $sth->fetchrow_array) {
 	    if ($row[4]>0) {  # only return the group if the user has at least some permissions on it.
-		$perms{$row[0]}={'name'=>$row[1],'gid'=>$row[2],$self->_decode_permissions($row[3])};
+		$perms{$row[0]}={'name'=>$row[1],'gid'=>$row[2],$self->decode_permissions($row[3])};
 	    }
 	}
 	$sth->finish();
@@ -172,7 +189,7 @@ sub user_permissions {
 	my %perms;
 	while (my @row = $sth->fetchrow_array) {
 	    if ($row[4]>0) {
-		$perms{$row[0]}={'login'=>$row[1],'uid'=>$row[2],$self->_decode_permissions($row[3])};
+		$perms{$row[0]}={'login'=>$row[1],'uid'=>$row[2],$self->decode_permissions($row[3])};
 	    }
 	}
 	$sth->finish();
@@ -382,7 +399,7 @@ sub new_group {
     $group_name = $self->sql->quote($group_name);
     my $sqlstmt="select permissions(groups_perms.pid,$uid) from groups_perms where groups_perms.gid=$gid";
     my $permissions = $self->{'sql'}->selectrow_array($sqlstmt);
-    my %perms = $self->_decode_permissions($permissions);
+    my %perms = $self->decode_permissions($permissions);
     if ($perms{'w'}) {
 	my @sqlstmt=(
 		     "insert into groups (
@@ -437,7 +454,7 @@ sub new_user {
     $login=$self->{'sql'}->quote($login);
     my $sqlstmt="select permissions(groups_perms.pid,$uid) from groups_perms where groups_perms.gid=$gid";
     my $permissions = $self->{'sql'}->selectrow_array($sqlstmt);
-    my %perms = $self->_decode_permissions($permissions);
+    my %perms = $self->decode_permissions($permissions);
     if ($perms{'a'}) {
 	my $password = $self->_rand_password();
 	my $crypted_password = $self->{'sql'}->quote($self->unix_md5_crypt($password,$self->_make_salt()));

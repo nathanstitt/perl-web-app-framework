@@ -418,7 +418,7 @@ sub users_objects{
 	$sth->execute();
 	my %perms;
 	while (my @row = $sth->fetchrow_array) {
-	    $perms{$row[0]}={'name'=>$row[1],$self->_decode_permissions($row[2])};
+	    $perms{$row[0]}={'name'=>$row[1],$self->decode_permissions($row[2])};
 	}
 	$sth->finish();
 	return \%perms;
@@ -451,7 +451,7 @@ sub group_objects{
 	$sth->execute();
 	my %perms;
 	while (my @row = $sth->fetchrow_array) {
-	    $perms{$row[0]}={'name'=>$row[1],$self->_decode_permissions($row[2])};
+	    $perms{$row[0]}={'name'=>$row[1],$self->decode_permissions($row[2])};
 	}
 	$sth->finish();
 	return \%perms;
@@ -579,7 +579,7 @@ sub change_password {
 }
 
 
-sub _decode_permissions{
+sub decode_permissions{
     my ($self,$perms) = @_;
     my %perms_hash;
     $perms_hash{'s'} = $perms & 8 ? 1 : undef;
@@ -592,7 +592,7 @@ sub _decode_permissions{
 sub _add_permission{
     my ($self,$perms,$added) = @_;
     my $return_val=0;
-    my %decoded_perms = $self->_decode_permissions($perms);
+    my %decoded_perms = $self->decode_permissions($perms);
     if (!$decoded_perms{$added}){
 	$return_val=$perms+$self->_perm_char_to_number($added);
     } else {
@@ -604,7 +604,7 @@ sub _add_permission{
 sub _remove_permission{
     my ($self,$perms,$removed) = @_;
     my $return_val=0;
-    my %decoded_perms = $self->_decode_permissions($perms);
+    my %decoded_perms = $self->decode_permissions($perms);
     if ($decoded_perms{$removed}){
 	$return_val=$perms-$self->_perm_char_to_number($removed);
     } else {

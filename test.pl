@@ -1,5 +1,14 @@
 #!/usr/bin/perl
 
+$string="/test/tesa/fa";
+
+($len)=$string=~m|/(.*)?$|g;
+
+#$countw += s/$word/$word/g;
+
+print $len;
+
+__END__
 package A;
 
 sub new {
