@@ -116,7 +116,6 @@ sub _template_id_select {
     }
 }
 
-
 sub list {
     my $self = shift;
     my $template = shift;
@@ -201,7 +200,6 @@ warn $template;
 	where
             m.tid = $sqlstmt
 	";
-warn $sqlstmt;
 	if ( my $sth = $self->{'sql'}->prepare($sqlstmt) ) {
 	    $sth->execute();
 	    my @row = $sth->fetchrow_array;
@@ -223,36 +221,129 @@ warn $sqlstmt;
 	}
 }
 
-sub update {
+sub create {
+    my ($self,$parent_id,$name) = @_;
+    my ($sqlstmt,$perm_id);
+    unless ($name and $parent_id){
+	$self->error->log_error
+	    (undef,"OmniTurtle::Template::create called incorectly,wrong paramters"
+	     ,0,0);
+	return;
+    }
+    # the call to add_perm_object will only return the id if successfull
+    # and will only be successfull if the user has perms to add an object.
+
+    # Wrap the transaction into a eval block.
+    eval {
+	$self->{'sql'}->{AutoCommit} = 0; # start a transaction;
+	my $uid = $self->{'perms'}->uid();
+	my $perm_id=$self->{'perms'}->add_perm_object($name,66);
+	if ($perm_id) {
+	    $perm_id = $self->{'sql'}->quote($perm_id);
+	    $name = $self->{'sql'}->quote($name);
+	    $parent_id = $self->{'sql'}->quote($parent_id);
+	    $sqlstmt="insert into templates_names (tid,name) values 
+	       ((select templates_names_next_tid($parent_id)),
+	       $name)";
+	    if ( ! $self->{'sql'}->do($sqlstmt)){
+		$self->{'error'}->log_error
+		    ('Could not create template'
+		     ,"OmniTurtle::Template::create, $sqlstmt".
+		     $self->{'sql'}->errstr,2,1);
+	    }
+	    $sqlstmt="insert into templates_text (template) values (null)";
+	    if ( ! $self->{'sql'}->do($sqlstmt)){
+		$self->{'error'}->log_error
+		    ('Could not create template'
+		     ,"OmniTurtle::Template::create, $sqlstmt".
+		     $self->{'sql'}->errstr,2,1);
+	    }
+	    $sqlstmt="insert into templates_users(
+               templates_names_id,templates_text_id,uid
+            ) values (
+               (select currval('templates_names_seq')),
+               (select currval('templates_text_seq')),
+               $uid)";
+    	    if ( ! $self->{'sql'}->do($sqlstmt)){
+		$self->{'error'}->log_error
+		    ('Could not create template'
+		     ,"OmniTurtle::Template::create, $sqlstmt".
+		     $self->{'sql'}->errstr,2,1);
+	    }
+	    $sqlstmt="insert into templates_includes (
+                templates_names_id,templates_text_id
+            ) values (
+                (select currval('templates_names_seq')),
+                (select currval('templates_text_seq')))";
+	    if ( ! $self->{'sql'}->do($sqlstmt)){
+		$self->{'error'}->log_error
+		    ('Could not create template'
+		     ,"OmniTurtle::Template::create, $sqlstmt".
+		     $self->{'sql'}->errstr,2,1);
+	    }
+	    $sqlstmt="insert into templates_perms (
+                template_text_id,perm_object
+            ) values (
+                (select currval('templates_text_seq')),$perm_id
+            )";
+    	    if ( ! $self->{'sql'}->do($sqlstmt)){
+		$self->{'error'}->log_error
+		    ('Could not create template'
+		     ,"OmniTurtle::Template::create, $sqlstmt".
+		     $self->{'sql'}->errstr,2,1);
+	    }
+	} else {
+	    $self->{'error'}->log_error
+		('Access Denied',"OmniTurtle::UserGroups::Template::create",2,1);
+	    $self->{'sql'}->rollback();
+	    $self->{'sql'}->{AutoCommit} = 1; # turn AutoCommit back on.
+	}
+    };
+    if ( $@ ) {
+	$self->{'sql'}->rollback();
+	$self->{'sql'}->{AutoCommit} = 1; # turn AutoCommit back on.
+	$self->{'error'}->log_error
+	    ('Could not create template'
+	     ,"OmniTurtle::Template::create, $sqlstmt".
+	     $self->{'sql'}->errstr,2,1);
+	return;
+    } else {
+	$self->{'sql'}->commit; # commit the transaction
+	$self->{'sql'}->{AutoCommit} = 1; # turn AutoCommit back on.
+	return 1;
+    }
+}
+
+sub modify {
     my $self = shift;
     my (%params) = @_;
-    my $uid
-    if (
-	(!$params{'type'})
-	and (!$params{'template'})
-	and (!$params{'name'})
-	and (!$params{'id'})
-       ){
+    my ($uid,$sqlstmt);
+    unless (
+	    $params{'type'}
+	    and $params{'template'}
+	    and $params{'name'}
+	    and $params{'id'}
+	   ){
 	$self->error->log_error
 	    (undef,"OmniTurtle::Template::modify called incorectly, wrong paramters",0,0);
+	return;
     }
     # Wrap the transaction into a eval block.
     eval {
 	$self->sql->{AutoCommit} = 0; # start a transaction;
 
-
 	# update the template itself
 	$sqlstmt  = "update templates_text template = 
           $params{'template'} where id = $params{'id'}";
-	if ( ! $self->{'sql'}->do($_)){
+	if ( ! $self->{'sql'}->do($sqlstmt)){
 	    $self->{'error'}->log_error
 		('Could not update template'
-		 ,"OmniTurtle::UserGroups::Postgresql::modify, $sqlstmt".
+		 ,"OmniTurtle::UserGroups::Template::modify, $sqlstmt".
 		 $self->{'sql'}->errstr,2,1);
 	}
 
 	# make an entry in the archive for this template.
-	$sqlstmt"insert into templates_archive 
+	$sqlstmt="insert into templates_archive 
            (temp_id,version,created,template)
         values
            ($params{'id'},
@@ -263,19 +354,19 @@ sub update {
             where 
                 temp_id=$params{'id'} order by version desc limit 1),
            now(),$params{'template'})";
-	if ( ! $self->{'sql'}->do($_)){
+	if ( ! $self->{'sql'}->do($sqlstmt)){
 	    $self->{'error'}->log_error
 		('Could not add to archive'
-		 ,"OmniTurtle::UserGroups::Postgresql::modify, $sqlstmt".
+		 ,"OmniTurtle::UserGroups::Template::modify, $sqlstmt".
 		 $self->{'sql'}->errstr,2,1);
 	}
 
 	# delete all template include info in preperation for recalcing it
 	$sqlstmt="delete from templates_included where temp_id = $params{'id'}";
-	if ( ! $self->{'sql'}->do($_)){
+	if ( ! $self->{'sql'}->do($sqlstmt)){
 	    $self->{'error'}->log_error
 		('Could not set include information'
-		 ,"OmniTurtle::UserGroups::Postgresql::modify, $sqlstmt".
+		 ,"OmniTurtle::UserGroups::Template::modify, $sqlstmt".
 		 $self->{'sql'}->errstr,2,1);
 	}
 	# find any TMPL_INCLUDE's in the template.
@@ -306,7 +397,7 @@ sub update {
 		if ( ! $self->{'sql'}->do($_)){
 		    $self->{'error'}->log_error
 			('Could not set include information'
-			 ,"OmniTurtle::UserGroups::Postgresql::modify, $sqlstmt".
+			 ,"OmniTurtle::UserGroups::Template::modify, $sqlstmt".
 			 $self->{'sql'}->errstr,2,1);
 		}
 	    }
@@ -322,15 +413,6 @@ sub update {
 	$self->{'sql'}->{AutoCommit} = 1; # turn AutoCommit back on.
 	return 1;
     }
-}
-
-
-
-  my $Omni = OmniTurtle->instance();
-  $name=$Omni->sql->quote($name);
-  $text=$Omni->sql->quote($text);
-  $text=~s/\r//g;
-  $Omni->sql->do("update templates set template=$text where name=$name");
 }
 
 

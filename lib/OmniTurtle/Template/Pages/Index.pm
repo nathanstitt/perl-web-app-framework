@@ -27,10 +27,12 @@ sub handler {
 
     my $path = $Omni->{'request'};
     $path =~ s/^.*?index//;
-    $Omni->template->set_template('/template/index');
+ #   $Omni->template->set('/template/index');
     my @loop_data=();
     my @row=();
-    my $templates=$Omni->template->templates($path);
+$Omni->template->create(1,'test34');
+warn "create";
+    my $templates="";#=$Omni->template->templates($path);
 
     foreach (keys %$templates){
 	push (@loop_data,  

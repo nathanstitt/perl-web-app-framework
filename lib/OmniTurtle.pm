@@ -61,6 +61,8 @@ sub fire_it_up {
 
     $self->{'template'} = new OmniTurtle::Template;
 
+
+
 }
 
 # a bunch of generic functions so we can do things like:

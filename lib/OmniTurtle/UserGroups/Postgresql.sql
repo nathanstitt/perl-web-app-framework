@@ -8,16 +8,21 @@ create table perm_objects(
 );
 create unique index perms_objects_indx on perm_objects(tid);
 
-drop sequence template_seq;
-create sequence template_seq;
-drop table template;
-create table template (
- id integer default nextval('template_seq') primary key,
+
+
+
+
+
+drop sequence templates_names_seq;
+create sequence templates_names_seq;
+drop table templates;
+create table templates_names (
+ id integer default nextval('templates_names_seq') primary key,
  tid text not null,
  name varchar(30)
 );
-create index template_index1 on template(name);
-create unique index template_index2 on template(tid);
+create index templates_index1 on templates_names(name);
+create unique index templates_index2 on templates_names(tid);
 
 
 drop sequence templates_text_seq;
@@ -25,51 +30,46 @@ create sequence templates_text_seq;
 drop table templates_text;
 create table templates_text (
  id integer default nextval('templates_text_seq') primary key,
- temp_id integer references template(id),
- uid integer references users(uid),
- gtid text references groups(tid),
+ modified timestamp default now() not null,
  template text
 );
-create index templates_text_index1 on templates_text(temp_id);
-create index templates_text_index2 on templates_text(uid);
-create index templates_text_index3 on templates_text(gtid);
-
 
 drop sequence templates_users_seq;
 create sequence templates_users_seq;
 drop table templates_users;
 create table templates_users (
- id integer default nextval('templates_users_seq') primary key,
- temp_id integer references templates_text(id),
+ templates_names_id integer references templates_names(id),
+ templates_text_id integer references templates_text(id),
  uid integer references users(uid)
 );
-create unique index templates_users_index1 on templates_users(temp_id,uid);
+create unique index templates_users_index1 on templates_users(templates_names_id,uid);
 
 drop sequence templates_groups_seq;
 create sequence templates_groups_seq;
 drop table templates_groups;
 create table templates_groups (
- id integer default nextval('templates_groups_seq') primary key,
- temp_id integer references templates_text(id),
- gid integer references groups(gid)
+ templates_names_id integer references templates_names(id),
+ templates_text_id integer references templates_text(id),
+ gtid text references groups(tid)
 );
-create unique index templates_groups_index1 on templates_groups(temp_id,gid);
+create unique index templates_groups_index1 on templates_groups(templates_names_id,gtid);
+
 
 drop table templates_includes;
 create table templates_includes (
- temp_id integer references templates_text(id),
- included integer references template(id)
+ templates_text_id integer references templates_text(id),
+ templates_names_id integer references templates_names(id)
 );
-create index templates_includes_index1 on templates_includes(temp_id);
-create index templates_includes_index2 on templates_includes(included);
+create index templates_includes_index1 on templates_includes(templates_text_id);
+create index templates_includes_index2 on templates_includes(templates_names_id);
 
 drop table templates_perms;
 create table templates_perms
 (
- template integer references  templates_text(id) primary key,
+ template_text_id integer references  templates_text(id) primary key,
  perm_object integer references perm_objects(pid)
 );
-create unique index templates_perms_index on templates_perms(template,perm_object);
+create unique index templates_perms_index on templates_perms(template_text_id,perm_object);
 
 drop table templates_archive;
 create table templates_archive
@@ -82,7 +82,7 @@ create table templates_archive
 );
 create unique index templates_archive_index on templates_archive(temp_id,version);
 
--- a function that when passed a tid from a template
+-- a function that when passed a id from a template
 -- will return a string like /test/tester/test2
 drop function template_path(text);
 CREATE function template_path(text) returns text as 
@@ -91,15 +91,15 @@ CREATE function template_path(text) returns text as
     temp RECORD;
     return_val text;
  BEGIN
-   return_val:='';
-   FOR temp IN select name from template where tid <<< template_tid or tid=template_tid order by tid desc LOOP
-      if return_val = '' THEN
+   return_val:='''';
+   FOR temp IN select name from templates_names where tid <<< template_tid or tid=template_tid order by tid desc LOOP
+      if return_val = '''' THEN
         return_val:=temp.name;
       else
-        return_val:=temp.name||'/'||return_val;
+        return_val:=temp.name||''/''||return_val;
       END if;
    END LOOP;
-   return '/'||return_val;
+   return ''/''||return_val;
  END;' 
 language 'plpgsql';
 
@@ -114,19 +114,27 @@ CREATE FUNCTION template_id(int,int) RETURNS int AS
 	return_val int;
    BEGIN
 	select 
-		templates_text.id 
-	from 
-		templates_text
+		u.templates_text_id
+ 	from 
+		templates_users u
 	into
 		return_val
- 	where 
-		templates_text.temp_id=template_id
-	and 
-		(templates_text.gtid <<< gtid(user) or gtid = gtid(user) or gtid=null) and (uid=user or uid=null)
-	order by 
-		uid,gtid asc 
-	limit 
-		1;
+	where
+		u.templates_names_id = template_id
+	and
+		u.uid = user;
+	IF NOT FOUND THEN
+		select 
+			g.templates_text_id
+	 	from 
+			templates_groups g
+		into
+			return_val
+		where
+			g.templates_names_id = template_id
+		and
+			g.gtid <<< gtid(user) or g.gtid = gtid(user);
+	END IF;
 	RETURN return_val;
    END;'
 language 'plpgsql';
@@ -169,29 +177,59 @@ CREATE FUNCTION gid(int) RETURNS int AS
    END;'
 language 'plpgsql';
 
-select i.included as id, m.name as name
 
-,(select templates_text.template from templates_text where templates_text.temp_id=templates_includes.included and (templates_text.gtid <<< '0000' or gtid = '0000' or gtid=null) and (uid=1 or uid=null)
-order by uid,gtid asc 
-limit 1) as template
+drop function templates_names_next_tid(int);
+create function templates_names_next_tid(int) returns text as
+'DECLARE
+	id_val ALIAS for $1;
+	thread text;
+	largest_thread text;
+	tid_length int;
+	tid_like text;
+BEGIN
+	IF id_val = '''' THEN
+		select max(tid) from templates_names into largest_thread where char_length(tid) = 2;
+		thread := '''';
+	ELSE 
+		select tid from templates_names into thread where id = id_val;
+		IF NOT FOUND THEN
+			RAISE EXCEPTION ''templates_names.id % not found'', id_val;
+		END IF;
+		tid_length := char_length(thread);
+		tid_like := thread;
+		IF tid_length = 0 THEN
+			select 
+				substr(tid,0,3) as r_tid
+			from
+				templates_names
+			into 
+				largest_thread
+			order by 
+				r_tid desc 
+			limit 1;
+		ELSE 
+			select 
+				substr(tid,tid_length,2) as r_tid
+			from
+				templates_names
+			into 
+				largest_thread
+			where
+				char_length(tid) > tid_length
+			and
+				tid like (tid_like || ''%'')
+			order by 
+				r_tid desc 
+			limit 1;
+			IF NOT FOUND THEN
+				largest_thread := '''';
+			END IF;
+		END IF;
+	END IF;
+	RETURN thread || _next_tid(largest_thread);
+   END;'
+language 'plpgsql';
 
-from templates_includes i,template m where i.temp_id = (
-
-select templates_text.id from templates_text where templates_text.temp_id = (
-
-select template.id from template where name = 'user.test'
-
-)
-
-)
- and m.id=i.included
-
-
-insert into templates_text (temp_id,level,template) select (select template.id from template where template.name=templates.name),1,name from templates
-
-select  templates_text.template from templates_text where templates_text.id=(
-select templates_includes.included from templates_includes where templates_includes.temp_id = (select templates_text.id from templates_text where templates_text.temp_id = (select template.id from template where name = 'test') 
-order by templates_text.level limit 1))
 
 CREATE FUNCTION perms_next_tid(int) RETURNS text AS
    'DECLARE

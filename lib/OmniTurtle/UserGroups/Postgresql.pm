@@ -107,11 +107,11 @@ sub add_perm_object {
 	if ( ! $self->{'sql'}->do($sqlstmt)){
 	    $self->error->log_error
 		('Failed to add permissions object',
-		 "OmniTurtle::UserGroups::Postgresql::add_perm_object, $sqlstmt" 
+		 "OmniTurtle::UserGroups::Postgresql::add_perm_object, insert into perm_objects (tid,name) values (perms_next_tid($parent_object),$object) $sqlstmt" 
 		 .$self->{'sql'}->errstr,2,1);
 	    return;
 	} else {
-	    $sqlstmt = "select currval('perms_seq')";
+	    $sqlstmt = "select currval('perm_objects_seq')";
 	    my $poid = $self->{'sql'}->selectrow_array($sqlstmt);
 	    if (! $poid) {
 		$self->error->log_error
@@ -119,7 +119,7 @@ sub add_perm_object {
 		     "OmniTurtle::UserGroups::Postgresql::add_perm_object, $sqlstmt" 
 		     .$self->{'sql'}->errstr,2,1);
 	    }
-	    return 1;
+	    return $poid;
 	}
     } else {
 	$self->error->log_error
