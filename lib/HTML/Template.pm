@@ -3,8 +3,7 @@ package HTML::Template;
 $HTML::Template::VERSION = '2.3';
 
 =head1 NAME
-
-HTML::Template - Perl module to use HTML Templates from CGI scripts
+HTML::Template - Perl module to use HTML Templates from CGI script
 
 =head1 SYNOPSIS
 
@@ -857,12 +856,19 @@ package HTML::Template;
 # open a new template and return an object handle
 sub new {
   my $pkg = shift;
+
   my $self; { my %hash; $self = bless(\%hash, $pkg); }
 
   # the options hash
   my $options = {};
   $self->{options} = $options;
 
+
+  # the include names hash
+  my $included_vars = {};
+  $self->{included_vars} = $included_vars;
+
+#	$self->{'included_vars'}->{boo}="test";
   # set default parameters in options hash
   %$options = (
                debug => 0,
@@ -1610,7 +1616,8 @@ sub _call_filters {
 sub _parse {
   my $self = shift;
   my $options = $self->{options};
-  
+  my $included_vars = $self->{included_vars};
+
   $options->{debug} and print STDERR "### HTML::Template Debug ### In _parse:\n";
   
   # setup the stacks and maps - they're accessed by typeglobs that
@@ -1773,27 +1780,26 @@ sub _parse {
                     )* # allow multiple ESCAPEs
 
                     \s*
-
+.*?
                     (?:--)?>
                     (.*) # $9 => $post - text that comes after the tag
                    $/sx) {
-
+#"'"" Bunch of stuff to make emacs cperl mode cooperate :)
       $which = uc($1); # which tag is it
 
       $escape = $3 || $8;
-      $escape = 0 if $2 || $7; # ESCAPE=0 
-      $escape = 0 unless defined($escape);
+      $escape = 0 if $2 || $7; # ESCAPE=0  
+      $escape = 0 unless defined($escape); 
 
-      # what name for the tag?  undef for a /tag at most, one of the
-      # following three will be defined
-      undef $name;
+      # what name for the tag?  undef for a /tag at most, one of the 
+      # following three will be defined 
+      undef $name; 
       $name = $4 if defined($4);
       $name = $5 if defined($5);
       $name = $6 if defined($6);
 
       # allow mixed case in filenames, otherwise flatten
       $name = lc($name) unless ($which eq 'TMPL_INCLUDE' or $options->{case_sensitive});
-
       my $post = $9; # what comes after on the line
 
       # die if we need a name and didn't get one
@@ -1805,7 +1811,7 @@ sub _parse {
       # take actions depending on which tag found
       if ($which eq 'TMPL_VAR') {
 	$options->{debug} and print STDERR "### HTML::Template Debug ### $fname : line $fcounter : parsed VAR $name\n";
-	
+
 	# if we already have this var, then simply link to the existing
 	# HTML::Template::VAR, else create a new one.
 	my $var;
@@ -1819,7 +1825,7 @@ sub _parse {
 	  $top_pmap{$name} = HTML::Template::VAR->new()
 	    if $options->{global_vars} and not exists $top_pmap{$name};
 	}
-	
+
 	# if ESCAPE was set, push an ESCAPE op on the stack before
 	# the variable.  output will handle the actual work.
 	if ($escape) {
@@ -2015,7 +2021,6 @@ sub _parse {
 	$cond->[HTML::Template::COND::JUMP_ADDRESS] = $#pstack;
 	
       } elsif ($which eq 'TMPL_INCLUDE') {
-warn $which;
 	# handle TMPL_INCLUDEs
 	$options->{debug} and print STDERR "### HTML::Template Debug ### $fname : line $fcounter : INCLUDE $name \n";
 	
@@ -2054,9 +2059,10 @@ warn $which;
 	  # since we're not about to do a next CHUNKS.
 	  $options->{vanguard_compatibility_mode} and 
 	    $included_template =~ s/%([-\w\/\.+]+)%/<TMPL_VAR NAME=$1>/g;
-
 	  if ($options->{include_set_vars}){
+	      warn "handing includle_set_vars";
 	    my $include=$chunk;
+warn "include = $include";
 	    while ($include=~s/
 		   \s*(?:
 		       (\w*)=
@@ -2069,12 +2075,48 @@ warn $which;
 		       )
 		      )
 		   //sx){
-	      next if (lc($1) eq "name");
-	      if ($options->{include_over_write_vars} || ($self->query(name => $1) eq undef)){
-		$self->param($1,($2 || $3 || $4));
-	      }
+		warn "found $1";
+		next if (lc($1) eq "name");
+#		if ($options->{include_over_write_vars} || (!$self->query(name => $1) eq undef)){
+		my $tre=$2||$3||$4;
+		my $name=lc($1);
+		warn "$1 => $tre";
+		$included_vars->{$name}=$tre;
+	my $var;
+	if (exists $pmap{$name}) {
+	  $var = $pmap{$name};
+	  (ref($var) eq 'HTML::Template::VAR') or
+	    die "HTML::Template->new() : Already used param name $name as a TMPL_LOOP, found in a TMPL_VAR at $fname : line $fcounter.";
+	} else {
+	  $var = HTML::Template::VAR->new();
+	  $pmap{$name} = $var;
+	  $top_pmap{$name} = HTML::Template::VAR->new()
+	    if $options->{global_vars} and not exists $top_pmap{$name};
+	}
+
+	# if ESCAPE was set, push an ESCAPE op on the stack before
+	# the variable.  output will handle the actual work.
+	if ($escape) {
+	  if ($escape =~ /^"?[Uu][Rr][Ll]"?$/) {
+	    push(@pstack, $URLESCAPE);
+	  } else {
+	    push(@pstack, $ESCAPE);
+	  }
+	}
+	
+	push(@pstack, $var);
+
+		$self->param($1=>$tre);
+
+
+	#	}
 	    }
 	  }
+
+   
+
+
+# Begin Original Stuff
 	  # collect mtimes for included files
 	  if ($options->{cache} and !$options->{blind_cache}) {
 	    $self->{included_mtimes}{$filepath} = (stat($filepath))[9];
@@ -2287,10 +2329,11 @@ sub param {
   my $self = shift;
   my $options = $self->{options};
   my $param_map = $self->{param_map};
+  my $included_vars = $self->{included_vars};
 
   # the no-parameter case - return list of parameters in the template.
   return keys(%$param_map) unless scalar(@_);
-  
+
   my $first = shift;
   my $type = ref $first;
 
@@ -2298,18 +2341,17 @@ sub param {
   # hash-ref.
   if (!scalar(@_) and !length($type)) {
     my $param = $options->{case_sensitive} ? $first : lc $first;
-    
     # check for parameter existence
     $options->{die_on_bad_params} and !exists($param_map->{$param}) and
       croak("HTML::Template : Attempt to get nonexistent parameter '$param' - this parameter name doesn't match any declarations in the template file : (die_on_bad_params set => 1)");
-    
+
     return undef unless (exists($param_map->{$param}) and
                          defined($param_map->{$param}));
 
     return ${$param_map->{$param}} if 
       (ref($param_map->{$param}) eq 'HTML::Template::VAR');
     return $param_map->{$param}[HTML::Template::LOOP::PARAM_SET];
-  } 
+  }
 
   if (!scalar(@_)) {
     croak("HTML::Template->param() : Single reference arg to param() must be a hash-ref!  You gave me a $type.")
@@ -2336,8 +2378,16 @@ sub param {
     
     # if we're not going to die from bad param names, we need to ignore
     # them...
-    next unless (exists($param_map->{$param}));
-    
+
+
+    unless (exists($param_map->{$param}) || $included_vars->{$param}){
+
+  
+#warn Data::Dumper::Dumper($self->{'included_vars'});
+	warn "attempt to set non exist $param".$included_vars->{$param};
+	next;
+};
+
     # figure out what we've got, taking special care to allow for
     # objects that are compatible underneath.
     my $value_type = ref($value);
@@ -2388,7 +2438,7 @@ sub associateCGI {
 =head2 output()
 
 output() returns the final result of the template.  In most situations
-you'll want to print this, like:
+you''ll want to print this, like:
 
    print $template->output();
 

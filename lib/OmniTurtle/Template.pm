@@ -73,16 +73,19 @@ sub set {
     my ($self,$template) = @_;
     if ($template){
 	my $include_handler = sub{
-	    return $self->source(shift);
+	    return ${$self->source(shift)};
 	};
 	my $template_source=$self->source($template);
 	$self->{'template'} =
-	    HTML::Template->new( scalarref          => $template_source,
-				 die_on_bad_params  => 0,
-				 strict             => 0,
-				 loop_context_vars  => 1,
-				 global_vars        => 1,
-				 include_handler    => \&$include_handler,
+	    HTML::Template->new( scalarref	      => $template_source,
+				 die_on_bad_params    => 0,
+				 strict		      => 0,
+				 loop_context_vars    => 1,
+				 global_vars	      => 1,
+				 include_handler      => \&$include_handler,
+			
+				 debug		      => 1,
+				 include_set_vars     =>1,
 			       );
 	if ($self->{'template'}){
 	    $self->{'template'}->param
@@ -108,28 +111,21 @@ sub _template_id_select {
     $tid_length*=2;
     $template=~s|^/||;
     if ($template){
-	my ($last) = $template=~m|^.*/(.*)$|g;
-	$last= $template if (!$last);
-	$last = $self->{'sql'}->quote($last);
-	return "(select $select from templates_names where length(tid) = $tid_length and name = $last)";
+        my ($last) = $template=~m|^.*/(.*)$|g;
+        $last=$template if (!$last);
+        $last = $self->{'sql'}->quote($last);
+        return "(select $select from templates_names where length(tid) = $tid_length and name = $last)";
     } else {
-	return;
+        return "''";
     }
 }
 
 sub list {
     my ($self,$template) = @_;
-    warn $template;
-    $template =~ s/^\///;
     my ($sub_select,$tid_length,$name,$sqlstmt,%templates);
     my $uid = $self->{'sql'}->quote($self->{'perms'}->uid());
     if ($template){
-	my $sub_select= $self->_template_id_select('tid',$template);
-	if ($sub_select){
-	    $sub_select="($sub_select)";
-	} else {
-	    $sub_select= "''";
-	}
+	$sub_select= $self->_template_id_select('tid',$template);
     } else {
 	$sub_select="''";
     }
@@ -149,6 +145,7 @@ sub list {
 	    templates_names n
 	where
 	    n.tid >!> $sub_select";
+#warn $sqlstmt;
     if ( my $sth = $self->{'sql'}->prepare($sqlstmt) ) {
 	$sth->execute();
 	while (my @row = $sth->fetchrow_array) {
@@ -217,9 +214,11 @@ sub source {
 }
 
 sub create {
-    my ($self,$parent_id,$name) = @_;
+    my ($self,$parent_name,$name) = @_;
     my ($sqlstmt,$perm_id);
-    unless ($name and $parent_id){
+#warn "$parent_name,$name";
+
+    unless ($name and $parent_name){
 	$self->{'error'}->log_error
 	    (undef,"OmniTurtle::Template::create called incorectly,wrong paramters"
 	     ,0,0);
@@ -231,14 +230,15 @@ sub create {
     # Wrap the transaction into a eval block.
     eval {
 	$self->{'sql'}->{AutoCommit} = 0; # start a transaction;
+	my $sub_select= $self->_template_id_select('id',$parent_name);
+#warn $sub_select;
 	my $uid = $self->{'perms'}->uid();
 	my $perm_id=$self->{'perms'}->add_perm_object($name,66);
 	if ($perm_id) {
 	    $perm_id = $self->{'sql'}->quote($perm_id);
 	    $name = $self->{'sql'}->quote($name);
-	    $parent_id = $self->{'sql'}->quote($parent_id);
 	    $sqlstmt="insert into templates_names (tid,name) values 
-	       ((select templates_names_next_tid($parent_id)),
+	       ((select templates_names_next_tid($sub_select)),
 	       $name)";
 	    if ( ! $self->{'sql'}->do($sqlstmt)){
 		$self->{'error'}->log_error
@@ -247,6 +247,14 @@ sub create {
 		     $self->{'sql'}->errstr,2,1);
 	    }
 	    $sqlstmt="insert into templates_text (template) values (null)";
+	    if ( ! $self->{'sql'}->do($sqlstmt)){
+		$self->{'error'}->log_error
+		    ('Could not create template'
+		     ,"OmniTurtle::Template::create, $sqlstmt".
+		     $self->{'sql'}->errstr,2,1);
+	    }
+	    $sqlstmt="insert into templates_archives (template_text_id,version) 
+                      values ((select currval from templates_text_seq),.1)";
 	    if ( ! $self->{'sql'}->do($sqlstmt)){
 		$self->{'error'}->log_error
 		    ('Could not create template'
@@ -311,7 +319,7 @@ sub create {
 
 sub modify {
     my ($self,$id,$template_name,$template) = @_;
-warn "modify $id \n$template\n\n";
+#warn "modify $id \n$template\n\n";
     my ($uid,$sqlstmt);
     unless ($id and $template){
 	$self->{'error'}->log_error
@@ -335,12 +343,22 @@ warn "modify $id \n$template\n\n";
             from 
                 templates_archives
             where 
-                template_text_id=$id order by version desc limit 1),
+                template_text_id=$id order by version desc limit 1) ,
                 now(),
                 (select template from templates_text where id = $id))";
 	if ( ! $self->{'sql'}->do($sqlstmt)){
 	    $self->{'error'}->log_error
 		('Could not add to archive'
+		 ,"OmniTurtle::Template::modify, $sqlstmt".
+		 $self->{'sql'}->errstr,2,1);
+	}	
+	# update the template itself
+	my $Qtemplate = $self->{'sql'}->quote($template);
+	$template=~s/\r//g;
+	$sqlstmt  = "update templates_text set template = $Qtemplate where id = $id";
+	if ( ! $self->{'sql'}->do($sqlstmt)){
+	    $self->{'error'}->log_error
+		('Could not update template'
 		 ,"OmniTurtle::Template::modify, $sqlstmt".
 		 $self->{'sql'}->errstr,2,1);
 	}
@@ -355,7 +373,7 @@ warn "modify $id \n$template\n\n";
 		 ,"OmniTurtle::Template::modify, $sqlstmt".
 		 $self->{'sql'}->errstr,2,1);
 	}
-warn $sqlstmt;
+#warn $sqlstmt;
 	# find any TMPL_INCLUDE's in the template.
 	while ($template=~s/
 	   <(?:!--\s*)?
@@ -377,31 +395,23 @@ warn $sqlstmt;
 	   (?:--)?>
 	   //sx){
 	    next if ($1 ne 'NAME'); # just in case we ran into some garbage :)
-	    $sqlstmt= $self->_template_id_select(($2 || $3 || $4),'id');
+	    $sqlstmt= $self->_template_id_select('id',($2 || $3 || $4),'id');
 	    if ($sqlstmt){
 		$sqlstmt="insert into templates_includes 
-                 (templates_text_id,templates_names_id) values ($id,($sqlstmt))";
+                 (templates_text_id,templates_names_id) values ($id,$sqlstmt)";
 #warn $sqlstmt;
-	#	if ( ! $self->{'sql'}->do($_)){
-	#	    $self->{'error'}->log_error
-	#		('Could not set include information'
-	#		 ,"OmniTurtle::Template::modify, $sqlstmt".
-	#		 $self->{'sql'}->errstr,2,1);
-	#	}
+		if ( ! $self->{'sql'}->do($sqlstmt)){
+
+		    $self->{'error'}->log_error
+			('Could not set include information'
+			 ,"OmniTurtle::Template::modify, $sqlstmt".
+			 $self->{'sql'}->errstr,2,1);
+		}
 	    }
 
 	}
 
-	# update the template itself
-	$template = $self->{'sql'}->quote($template);
-	$template=~s/\r//g;
-	$sqlstmt  = "update templates_text set template = $template where id = $id";
-	if ( ! $self->{'sql'}->do($sqlstmt)){
-	    $self->{'error'}->log_error
-		('Could not update template'
-		 ,"OmniTurtle::Template::modify, $sqlstmt".
-		 $self->{'sql'}->errstr,2,1);
-	}
+
 	# finish eval block
     };
     if ( $@ ) {
@@ -462,11 +472,10 @@ sub _load {
 		select template_id(id,$uid) from templates_names where id = $sub_select
             )
         ";
-warn $sqlstmt;
+#warn $sqlstmt;
 	if ( my $sth = $self->{'sql'}->prepare($sqlstmt) ) {
 	    $sth->execute();
 	    while (my @row = $sth->fetchrow_array) {
-$row[0]=~s/\/root//;
 		$self->{'cache'}{$row[0]}{name_id}=$row[1];
 		$self->{'cache'}{$row[0]}{text_id}=$row[2];
 		$self->{'cache'}{$row[0]}{text} = $row[3];

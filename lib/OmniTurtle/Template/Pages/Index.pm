@@ -22,13 +22,15 @@ sub new {
 sub handler {
     my $self = shift;
     my $Omni = OmniTurtle->instance();
-    $Omni->cgi->set_header();
-    my $path = $Omni->{'request'};
-    $path =~ s/^.*?index//;
-    $Omni->template->set('/template.list');
+
+    if ($Omni->cgi->param('new')){
+	 $Omni->template->create($Omni->{'request'},$Omni->cgi->param('new'));
+    }
+    $Omni->template->set('/testr');
+#template.list');
+
     my @loop_data=();
-    my @row=();
-    my $templates=$Omni->template->list($path);
+    my $templates=$Omni->template->list($Omni->{'request'});
     foreach (keys %$templates){
 	push (@loop_data,
 	      {
@@ -44,7 +46,7 @@ sub handler {
 	     );
     }
     $Omni->template->param(
-			   path => $path,
+			   path => $Omni->{'request'},
 			   templates => \@loop_data
 			  );
 }

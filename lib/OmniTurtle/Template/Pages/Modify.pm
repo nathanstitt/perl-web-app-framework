@@ -23,9 +23,7 @@ sub handler {
     my $self = shift;
 
     my $Omni = OmniTurtle->instance();
-
  
-
     if ($Omni->cgi->param('template_text') && $Omni->cgi->param('text_id') ){
 	$Omni->template->modify
 	    ($Omni->cgi->param('text_id'),
@@ -35,28 +33,18 @@ sub handler {
 	$Omni->template->param(message => 'Template modified!');
     }
 
-warn $Omni->{'request'};
-
     $Omni->template->set('/template.modify');
-    
     $Omni->template->param(
 			   name => $Omni->{'request'},
 			  );
-    
-
-    $Omni->cgi->set_header();
-
+        $Omni->cgi->set_header();
     my $template=$Omni->template->source($Omni->{'request'});
-
     $Omni->template->param
       (
        template_text => $$template,
        template_name => $Omni->{'request'},
        text_id => $Omni->template->text_id($Omni->{'request'}),
       );
-
-
-
 }
 
 1;
