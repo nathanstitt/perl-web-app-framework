@@ -30,7 +30,6 @@ sub handler {
     my @row=();
     my $templates=$Omni->template->list($path);
     foreach (keys %$templates){
-warn $_;
 	push (@loop_data,
 	      {
 	       'name'      => $_,

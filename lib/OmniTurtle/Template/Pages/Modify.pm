@@ -25,9 +25,8 @@ sub handler {
     my $Omni = OmniTurtle->instance();
 
     my $path = $Omni->{'request'};
-    $path =~ s/^.*?modify//;
-    $Omni->template->set_template('/template/modify');
 
+    $Omni->template->set('/template.modify');
 
     if ($Omni->cgi->param('template_text') && $Omni->cgi->param('template') ){
       $Omni->template->update_template($Omni->cgi->param('template'),$Omni->cgi->param('template_text'));
@@ -36,10 +35,15 @@ sub handler {
 
     $Omni->cgi->set_header();
 
-    my $template=$Omni->template->template($path);
+    my $template=$Omni->template->source($path,'jh');
+
+    use Data::Dumper;
+
+    warn Dumper($template);
+
     $Omni->template->param
       (
-       template_text => $template->{'template'},
+       template_text => $$template,
        template_name => "$path",
       );
 

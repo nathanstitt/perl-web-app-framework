@@ -175,6 +175,7 @@ sub list {
 
 sub source {
     my ($self,$template)=@_;
+warn $template;
     my ($tid_length,$name,$sqlstmt,%template);
     if ($self->{'cache'}{$template}){
 	return \$self->{'cache'}{$template}{text};
@@ -430,10 +431,11 @@ warn $template;
 		select template_id(id,$uid) from templates_names where id = $sub_select
             )
         ";
-warn $sqlstmt;
+#warn $sqlstmt;
 	if ( my $sth = $self->{'sql'}->prepare($sqlstmt) ) {
 	    $sth->execute();
 	    while (my @row = $sth->fetchrow_array) {
+$row[0]=~s/\/root//;
 		$self->{'cache'}{$row[0]}{id}=$row[1];
 		$self->{'cache'}{$row[0]}{template}=$row[2];
 		$self->{'cache'}{$row[0]}{text} = $row[3];
