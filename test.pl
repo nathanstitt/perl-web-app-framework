@@ -9,7 +9,7 @@ NAME=\"oops.tmpl\"
 blah
 
 asdf
-<TMPL_INCLUDE NAME=\"test.tmpl\" BODY=\'TE SST\' GLUE=red BARN=\"blue\">
+<TMPL_INCLUDE NAME=\"test.tmpl\" BODY=\'TE SST\'  reS=ga GLUE=red BARN=\"blue\ GLUE=red>
 
 cgfds
 ";
@@ -36,7 +36,7 @@ while ($string=~s/
 
 #next if ($1 ne 'NAME');
 
-		    print "$1 = ".($2 || $3 || $4)."\n";
+		    print "$1 = |".($2 || $3 || $4)."|\n";
 }
 
 print $string;

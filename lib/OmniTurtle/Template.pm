@@ -95,21 +95,41 @@ sub set  {
     }
 }
 
-sub list {
-    my $self = shift;
-    my ($tid_length,$name,$sqlstmt,%templates);
-    my $template = shift; 
-    my $uid = $self->{'sql'}->quote($self->{'perms'}->uid());
-    $tid_length=$template=~s|/|/|g; # quick hack to get len of tid.
+# a generic function that when passed the path+name of a template
+# will return a sql statement to find the id.  It does this rather
+# than doing the select itself, as the sql statement is often used
+# in sub selects and such.
+sub _template_id_select {
+    my ($self,$select,$template) = @_;
+    return if (!$template);
+    my ($sqlstmt);
+    my $tid_length=$template=~s|/|/|g; # quick hack to get len of tid.
     $tid_length*=2;
     $template=~s|^/||;
     if ($template){
 	my ($last) = $template=~m|^.*/(.*)$|g;
 	$last=$template if (!$last);
 	$last = $self->{'sql'}->quote($last);
-	$sqlstmt = "(select tid from template where  length(tid) = $tid_length and name = $last)";
+	return "(select $select from template where length(tid) = $tid_length and name = $last)";
     } else {
-	$sqlstmt="''";
+	return;
+    }
+}
+
+
+sub list {
+    my $self = shift;
+    my $template = shift;
+    my ($tid_length,$name,$sqlstmt,%templates);
+    my $uid = $self->{'sql'}->quote($self->{'perms'}->uid());
+    $tid_length=$template=~s|/|/|g; # quick hack to get len of tid.
+    $tid_length*=2;
+    $template=~s|^/||;
+    my $sub_select= $self->_template_id_select($template);
+    if ($sub_select){
+	$sub_select="($sub_select)";
+    } else {
+	$sub_select= '';
     }
     $sqlstmt="
         select 
@@ -124,7 +144,7 @@ sub list {
 	from
 	    template m
 	where
-	    m.tid >!> $sqlstmt
+	    m.tid >!> $sub_select
     ";
     if ( my $sth = $self->{'sql'}->prepare($sqlstmt) ) {
 	$sth->execute();
@@ -208,68 +228,101 @@ sub update {
     my (%params) = @_;
     my $uid
     if (
-	(($params{'type'} ne 'user') or ($params{'type'} ne 'group') or ($params{'type'} ne 'site'))
-	or (!$params{'template'})
-	or (!$params{'name'})
+	(!$params{'type'})
+	and (!$params{'template'})
+	and (!$params{'name'})
+	and (!$params{'id'})
        ){
 	$self->error->log_error
 	    (undef,"OmniTurtle::Template::modify called incorectly, wrong paramters",0,0);
     }
-    
-    $tid_length=$params{'name'}=~s|/|/|g; # quick hack to get len of tid.
-    $tid_length*=2;
-    $template=~s|^/||;
-    if ($template){
-	my ($last) = $template=~m|^.*/(.*)$|g;
-	$last=$template if (!$last);
-	$last = $self->{'sql'}->quote($last);
-	$sqlstmt = "(select tid from template where length(tid) = $tid_length and name = $last)";
+    # Wrap the transaction into a eval block.
+    eval {
+	$self->sql->{AutoCommit} = 0; # start a transaction;
+
+	$sqlstmt="delete from templates_included where temp_id = $params{'id'}";
+	if ( ! $self->{'sql'}->do($_)){
+	    $self->{'error'}->log_error
+		('Could not set include information'
+		 ,"OmniTurtle::UserGroups::Postgresql::modify, $sqlstmt".
+		 $self->{'sql'}->errstr,2,1);
+	}
+	# First find any TMPL_INCLUDE's in the template.
+	while ($string=~s/
+	   <(?:!--\s*)?
+	   \/?[Tt][Mm][Pp][Ll]_[Ii][Nn][Cc][Ll][Uu][Dd][Ee]
+	   \s*
+	   # NAME attribute
+	   (?:
+	    ([Nn][Aa][Mm][Ee])
+	    \s*=\s*
+	    (?:
+	     \"([^\">]*)\" # $4 => double-quoted NAME value "
+	     |
+	     \'([^\'>]*)\' # $5 => single-quoted NAME value
+	     |
+	     ([^\s=>]*)  # $6 => unquoted NAME value
+	    )
+	   )
+	   .*?
+	   (?:--)?>
+	   //sx){
+	    next if ($1 ne 'NAME'); # just in case we ran into some garbage :)
+	    $sqlstmt= $self->_template_id_select(($2 || $3 || $4),'id');
+	    if ($sqlstmt){
+		$sqlstmt="insert into templates_included 
+                 (temp_id,included) values ($params{'id'},($sqlstmt))";
+		if ( ! $self->{'sql'}->do($_)){
+		    $self->{'error'}->log_error
+			('Could not set include information'
+			 ,"OmniTurtle::UserGroups::Postgresql::modify, $sqlstmt".
+			 $self->{'sql'}->errstr,2,1);
+		}
+	    }
+	}
+
+	# now make an entry in the archive for this template.
+
+	$sqlstmt"insert into templates_archive 
+           (temp_id,version,created,template)
+        values
+           ($params{'id'},
+           (select 
+                version+CAST(.1 as numeric) 
+            from 
+                templates_archive
+            where 
+                temp_id=$params{'id'} order by version desc limit 1),
+           now(),$params{'template'})";
+	if ( ! $self->{'sql'}->do($_)){
+	    $self->{'error'}->log_error
+		('Could not add to archive'
+		 ,"OmniTurtle::UserGroups::Postgresql::modify, $sqlstmt".
+		 $self->{'sql'}->errstr,2,1);
+	}
+
+	# and we finally update the template
+	$sqlstmt  = "update templates_text template = 
+          $params{'template'} where id = $params{'id'}";
+	if ( ! $self->{'sql'}->do($_)){
+	    $self->{'error'}->log_error
+		('Could not update template'
+		 ,"OmniTurtle::UserGroups::Postgresql::modify, $sqlstmt".
+		 $self->{'sql'}->errstr,2,1);
+	}
+
+    };
+    if ( $@ ) {
+	$self->{'sql'}->rollback();
+	$self->{'sql'}->{AutoCommit} = 1; # turn AutoCommit back on.
+	return;
     } else {
-	$sqlstmt="''";
+	$self->{'sql'}->commit; # commit the transaction
+	$self->{'sql'}->{AutoCommit} = 1; # turn AutoCommit back on.
+	return 1;
     }
-    my ($uid,$gid) = (' ',' ');
-    if ($params{'type'} eq 'user'){
-	$uid=$self->{'perms'}->uid();
-    } elsif $params{'type'} eq 'group') {
-	$gid = $self->{'perms'}->gid();
-    }
-    
-    $sqlstmt="update templates_text set (
-       temp_id,uid,gtid,template
-   ) values (
-       (select template_id(id) from template where tid = $sqlstmt),$gid,$params{'template'})";
-
-
-
-
-    # First find any TMPL_INCLUDE's in the template.
-
-    
-
-    while ($string=~s/
-       <(?:!--\s*)?
-       \/?[Tt][Mm][Pp][Ll]_[Ii][Nn][Cc][Ll][Uu][Dd][Ee]
-    \s*
-    # NAME attribute
-   (?:
-      ([Nn][Aa][Mm][Ee])
-      \s*=\s*
-     (?:
-          "([^">]*)" # $4 => double-quoted NAME value "
-      |
-          '([^'>]*)' # $5 => single-quoted NAME value
-      |
-	  ([^\s=>]*)  # $6 => unquoted NAME value
-     )
-  )
-  .*?
-      (?:--)?>
-//sx){
-
-#next if ($1 ne 'NAME');
-
-		    print "$1 = ".($2 || $3 || $4)."\n";
 }
+
 
 
   my $Omni = OmniTurtle->instance();

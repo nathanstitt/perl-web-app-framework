@@ -213,10 +213,14 @@ sub group {
     my ($self,$uid) = @_;
     $uid=$self->{'sql'}->quote($self->uid()) if (!$uid);
     $uid = $self->{'sql'}->quote($uid);
-    my $sqlstmt="select gid,name from groups where tid = (select gtid from users where uid = $uid)";
+    my $sqlstmt="select gid,name from groups where tid 
+               = (select gtid from users where uid = $uid)";
     my @group = $self->{'sql'}->selectrow_array($sqlstmt);
     if ($self->{'sql'}->err){
-	$self->{'error'}->log_error('Could not retrieve group',"OmniTurtle::UserGroups::Postgresql::group, $sqlstmt".$self->{'sql'}->errstr,2,1);
+	$self->{'error'}->log_error
+	    ('Could not retrieve group'
+	     ,"OmniTurtle::UserGroups::Postgresql::group, $sqlstmt".
+	     $self->{'sql'}->errstr,2,1);
 	return;
     } else {
 	return @group;
@@ -228,6 +232,22 @@ sub gid {
     return ($self->group($uid))[0];
 }
 
+sub gtid {
+    my ($self,$uid) = @_;
+    $uid=$self->{'sql'}->quote($self->uid()) if (!$uid);
+    $uid = $self->{'sql'}->quote($uid);
+    my $sqlstmt="select gtid from users where uid = $uid";
+    my $gtid = $self->{'sql'}->selectrow_array($sqlstmt);
+    if ($self->{'sql'}->err){
+	$self->{'error'}->log_error
+	    ('Could not retrieve group'
+	     ,"OmniTurtle::UserGroups::Postgresql::gtid, $sqlstmt".
+	     $self->{'sql'}->errstr,2,1);
+	return;
+    } else {
+	return $gtid;
+    }
+}
 
 #####################################################
 # returns a reference to an alpabetically sorted array
