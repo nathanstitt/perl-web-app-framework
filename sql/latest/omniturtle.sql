@@ -47,4 +47,8 @@ begin
 \echo --------------------------------------------------
 
 
-commit
+\echo --------------------------------------------------
+\echo    Starting Install of Publishing Module
+\echo --------------------------------------------------
+
+\i publishing/main.sql
