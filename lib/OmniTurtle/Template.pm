@@ -134,9 +134,8 @@ sub _load_template {
 	(undef,
 	   "OmniTurtle::Template::_load_template missed cache for $template",0,0);
       my $name;
-      my $temp=$template;
-      $temp=~s/^\///;
-      my @path = split('/', $temp);
+      $template=~s#^/##;
+      my @path = split('/', $template);
       my $first = $self->{'sql'}->quote(shift @path);
       my $sqlstmt = "select id from template where (tid >>> 
          (select tid from template where name = $first) or name = $first)";
@@ -173,7 +172,7 @@ sub _load_template {
 	  $self->{'cache'}{$row[0]}{text} = $row[3];
 	}
 	$sth->finish();
-	return \$self->{'cache'}{$template}{text};
+	return \$self->{'cache'}{'/'.$template}{text};
       } else {
 	$self->error->log_error
 	  ('Failed to retrieve template',
