@@ -73,9 +73,7 @@ sub set {
     my ($self,$template) = @_;
     if ($template){
 	my $include_handler = sub{
-	    my $self=shift;
-	    my $Omni = OmniTurtle->instance();
-	    return $Omni->template->source(shift);
+	    return $self->source(shift);
 	};
 	my $template_source=$self->source($template);
 	$self->{'template'} =
@@ -173,10 +171,36 @@ sub list {
     }
 }
 
+sub text_id {
+    my ($self,$template)=@_;
+    if ($self->{'cache'}{$template}){
+	return $self->{'cache'}{$template}{text_id};
+    } else {
+	$self->_load($template);
+	if ($self->{'cache'}{$template}){
+	    return $self->{'cache'}{$template}{text_id};
+	} else {
+	    return;
+	}
+    }
+}
+
+sub name_id {
+    my ($self,$template)=@_;
+    if ($self->{'cache'}{$template}){
+	return $self->{'cache'}{$template}{name_id};
+    } else {
+	$self->_load($template);
+	if ($self->{'cache'}{$template}){
+	    return $self->{'cache'}{$template}{name_id};
+	} else {
+	    return;
+	}
+    }
+}
+
 sub source {
     my ($self,$template)=@_;
-warn $template;
-    my ($tid_length,$name,$sqlstmt,%template);
     if ($self->{'cache'}{$template}){
 	return \$self->{'cache'}{$template}{text};
     } else {
@@ -283,15 +307,9 @@ sub create {
 }
 
 sub modify {
-    my $self = shift;
-    my (%params) = @_;
+    my ($self,$id,$template) = @_;
     my ($uid,$sqlstmt);
-    unless (
-	    $params{'type'}
-	    and $params{'template'}
-	    and $params{'name'}
-	    and $params{'id'}
-	   ){
+    unless ($id and $template){
 	$self->{'error'}->log_error
 	    (undef,"OmniTurtle::Template::modify called incorectly, wrong paramters",0,0);
 	return;
@@ -300,19 +318,21 @@ sub modify {
     eval {
 	$self->sql->{AutoCommit} = 0; # start a transaction;
 
+	$id = $self->{'sql'}->quote($id);
+
 	# make an entry in the archive for this template.
 	$sqlstmt="insert into templates_archive 
            (temp_id,version,created,template)
         values
-           ($params{'id'},
+           ($id,
            (select 
-                version+CAST(.1 as numeric) 
+                version+CAST(.1 as numeric)
             from 
                 templates_archive
             where 
-                temp_id=$params{'id'} order by version desc limit 1),
+                temp_id=id order by version desc limit 1),
                 now(),
-                (select tempalte from templates_text where id = $params{'id'}))";
+                (select template from templates_text where id = $id))";
 	if ( ! $self->{'sql'}->do($sqlstmt)){
 	    $self->{'error'}->log_error
 		('Could not add to archive'
@@ -320,18 +340,10 @@ sub modify {
 		 $self->{'sql'}->errstr,2,1);
 	}
 
-	# update the template itself
-	$sqlstmt  = "update templates_text template = 
-          $params{'template'} where id = $params{'id'}";
-	if ( ! $self->{'sql'}->do($sqlstmt)){
-	    $self->{'error'}->log_error
-		('Could not update template'
-		 ,"OmniTurtle::Template::modify, $sqlstmt".
-		 $self->{'sql'}->errstr,2,1);
-	}
+
 
 	# delete all template include info in preperation for recalcing it
-	$sqlstmt="delete from templates_included where temp_id = $params{'id'}";
+	$sqlstmt="delete from templates_included where temp_id = $id";
 	if ( ! $self->{'sql'}->do($sqlstmt)){
 	    $self->{'error'}->log_error
 		('Could not set include information'
@@ -339,7 +351,7 @@ sub modify {
 		 $self->{'sql'}->errstr,2,1);
 	}
 	# find any TMPL_INCLUDE's in the template.
-	while ($params{'template'}=~s/
+	while ($template=~s/
 	   <(?:!--\s*)?
 	   \/?[Tt][Mm][Pp][Ll]_[Ii][Nn][Cc][Ll][Uu][Dd][Ee]
 	   \s*
@@ -362,7 +374,7 @@ sub modify {
 	    $sqlstmt= $self->_template_id_select(($2 || $3 || $4),'id');
 	    if ($sqlstmt){
 		$sqlstmt="insert into templates_included 
-                 (temp_id,included) values ($params{'id'},($sqlstmt))";
+                 (temp_id,included) values ($id,($sqlstmt))";
 		if ( ! $self->{'sql'}->do($_)){
 		    $self->{'error'}->log_error
 			('Could not set include information'
@@ -370,7 +382,20 @@ sub modify {
 			 $self->{'sql'}->errstr,2,1);
 		}
 	    }
+
 	}
+
+	# update the template itself
+	$template = $self->{'sql'}->quote($template);
+	$sqlstmt  = "update templates_text template = 
+          $template where id = $id";
+	if ( ! $self->{'sql'}->do($sqlstmt)){
+	    $self->{'error'}->log_error
+		('Could not update template'
+		 ,"OmniTurtle::Template::modify, $sqlstmt".
+		 $self->{'sql'}->errstr,2,1);
+	}
+
 	# finish eval block
     };
     if ( $@ ) {
@@ -436,8 +461,8 @@ warn $template;
 	    $sth->execute();
 	    while (my @row = $sth->fetchrow_array) {
 $row[0]=~s/\/root//;
-		$self->{'cache'}{$row[0]}{id}=$row[1];
-		$self->{'cache'}{$row[0]}{template}=$row[2];
+		$self->{'cache'}{$row[0]}{name_id}=$row[1];
+		$self->{'cache'}{$row[0]}{text_id}=$row[2];
 		$self->{'cache'}{$row[0]}{text} = $row[3];
 		$self->{'cache'}{$row[0]}{modified} = $row[4];
 	    }
