@@ -52,7 +52,7 @@ sub handler {
 
 
 
-    my @group = $Omni->perms->users_group($uid);
+    my @group = $Omni->perms->group($uid);
 
     $Omni->template->param(gid         => $group[0],
 			   login       => $login,

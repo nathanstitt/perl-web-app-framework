@@ -34,6 +34,27 @@ create index templates_text_index1 on templates_text(temp_id);
 create index templates_text_index2 on templates_text(uid);
 create index templates_text_index3 on templates_text(gtid);
 
+
+drop sequence templates_users_seq;
+create sequence templates_users_seq;
+drop table templates_users;
+create table templates_users (
+ id integer default nextval('templates_users_seq') primary key,
+ temp_id integer references templates_text(id),
+ uid integer references users(uid)
+);
+create unique index templates_users_index1 on templates_users(temp_id,uid);
+
+drop sequence templates_groups_seq;
+create sequence templates_groups_seq;
+drop table templates_groups;
+create table templates_groups (
+ id integer default nextval('templates_groups_seq') primary key,
+ temp_id integer references templates_text(id),
+ gid integer references groups(gid)
+);
+create unique index templates_groups_index1 on templates_groups(temp_id,gid);
+
 drop table templates_includes;
 create table templates_includes (
  temp_id integer references templates_text(id),

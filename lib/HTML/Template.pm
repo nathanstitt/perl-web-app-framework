@@ -2070,7 +2070,7 @@ warn $which;
 		      )
 		   //sx){
 	      next if (lc($1) eq "name");
-	      if ($options->{include_over_write_vars} || $self->query(name => $1)){
+	      if ($options->{include_over_write_vars} || ($self->query(name => $1) eq undef)){
 		$self->param($1,($2 || $3 || $4));
 	      }
 	    }

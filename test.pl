@@ -2,27 +2,44 @@
 
 use strict;
 
-my $string="<TMPL_INCLUDE NAME=\"filename.tmpl\" BODY=\'TE SST\' GLUE=red BARN=\"blue\"> fads";
-print $string."\n";
+my $string="<TMPL_INCLUDE NAME=\"filename.tmpl\" BODY=\'TE SST\' GLUE=red BARN=\"blue\">
+
+ fads
+NAME=\"oops.tmpl\"
+blah
+
+asdf
+<TMPL_INCLUDE NAME=\"test.tmpl\" BODY=\'TE SST\' GLUE=red BARN=\"blue\">
+
+cgfds
+";
+#print $string."\n";
 while ($string=~s/
-       \s*(?:
-	(\w*)=
-	   (?:
-	    \"([^\">]*)\"
-	    |
-	    \'([^\'>]*)\'
-	    |
-	    ([\w]*)
-	   )
+       <(?:!--\s*)?
+       \/?[Tt][Mm][Pp][Ll]_[Ii][Nn][Cc][Ll][Uu][Dd][Ee]
+    \s*
+    # NAME attribute
+   (?:
+      ([Nn][Aa][Mm][Ee])
+      \s*=\s*
+     (?:
+          "([^">]*)" # $4 => double-quoted NAME value "
+      |
+          '([^'>]*)' # $5 => single-quoted NAME value
+      |
+	  ([^\s=>]*)  # $6 => unquoted NAME value
+     )
+  )
+  .*?
+      (?:--)?>
+//sx){
 
-	  )
-       //sx){
-  next if ($1 eq "NAME");
-  print "$1 = ".($2 || $3 || $4)."\n";
+#next if ($1 ne 'NAME');
 
+		    print "$1 = ".($2 || $3 || $4)."\n";
 }
 
-
+print $string;
 
 
 

@@ -80,7 +80,7 @@ sub get_poid {
     if ($self->{'sql'}->err){
 	$self->{'error'}->log_error
 	    ('Could not retrieve group',
-	     "OmniTurtle::UserGroups::Postgresql::users_group, $sqlstmt"
+	     "OmniTurtle::UserGroups::Postgresql::get_poid, $sqlstmt"
 	     .$self->{'sql'}->errstr,2,1);
 	return;
     } else {
@@ -209,20 +209,24 @@ sub user_permissions {
 #    an array containing the id and
 #    name of the  group.
 ####################################################
-sub users_group {
+sub group {
     my ($self,$uid) = @_;
     $uid=$self->{'sql'}->quote($self->uid()) if (!$uid);
     $uid = $self->{'sql'}->quote($uid);
     my $sqlstmt="select gid,name from groups where tid = (select gtid from users where uid = $uid)";
     my @group = $self->{'sql'}->selectrow_array($sqlstmt);
     if ($self->{'sql'}->err){
-	$self->{'error'}->log_error('Could not retrieve group',"OmniTurtle::UserGroups::Postgresql::users_group, $sqlstmt".$self->{'sql'}->errstr,2,1);
+	$self->{'error'}->log_error('Could not retrieve group',"OmniTurtle::UserGroups::Postgresql::group, $sqlstmt".$self->{'sql'}->errstr,2,1);
 	return;
     } else {
 	return @group;
     }
 }
 
+sub gid {
+    my ($self,$uid) = @_;
+    return ($self->group($uid))[0];
+}
 
 
 #####################################################
@@ -238,7 +242,7 @@ sub users_group {
 sub users_in_group {
     my ($self,$gid) = @_;
     my $uid=$self->uid();
-    $gid = $self->users_group($uid) if (!$gid);
+    $gid = $self->gid($uid) if (!$gid);
     $uid=$self->{'sql'}->quote($uid);
     $gid=$self->sql->quote($gid);
     my $sqlstmt="select uid,login from users where gtid in (
@@ -293,7 +297,7 @@ sub children_objects {
 sub parent_groups {
     my ($self,$gid) = @_;
     my $uid=$self->uid();
-    $gid = $self->users_group($uid) if (!$gid);
+    $gid = $self->gid($uid) if (!$gid);
     $uid=$self->{'sql'}->quote($uid);
     $gid=$self->sql->quote($gid);
     my $sqlstmt = "select gid,name from groups where (gid = $gid or tid <<< (select tid from groups where gid = $gid)) and permissions((select groups_perms.pid from groups_perms where groups_perms.gid=groups.gid),$uid)>0 order by tid";
@@ -345,7 +349,7 @@ sub parent_objects {
 sub children_groups {
     my ($self,$gid) = @_;
     my $uid=$self->uid();
-    $gid = $self->users_group($uid) if (!$gid);
+    $gid = $self->gid($uid) if (!$gid);
     $uid=$self->{'sql'}->quote($uid);
     $gid=$self->sql->quote($gid);
     my $sqlstmt = "select groups.gid,groups.name from groups where tid >!> (select tid from groups where gid = $gid) and permissions((select groups_perms.pid from groups_perms where groups_perms.gid=groups.gid),$uid) > 0 order by tid";
@@ -367,7 +371,7 @@ sub children_groups {
 sub all_children_groups {
     my ($self,$gid) = @_;
     my $uid=$self->uid();
-    $gid = $self->users_group($uid) if (!$gid);
+    $gid = $self->gid($uid) if (!$gid);
     $uid=$self->{'sql'}->quote($uid);
     $gid=$self->sql->quote($gid);
     my $sqlstmt="select gid,name from groups where tid >>> (select tid from groups where gid = $gid) and permissions((select groups_perms.pid from groups_perms where groups_perms.gid=groups.gid),$uid) > 0 order by tid";
@@ -394,7 +398,7 @@ sub new_group {
     return if (!$group_name);
     my $perm=$self->_encode_permissions($perms);
     my $uid=$self->uid();
-    $gid = $self->users_group($uid) if (!$gid);
+    $gid = $self->gid($uid) if (!$gid);
     $uid=$self->{'sql'}->quote($uid);
     $group_name = $self->sql->quote($group_name);
     my $sqlstmt="select permissions(groups_perms.pid,$uid) from groups_perms where groups_perms.gid=$gid";
@@ -449,7 +453,7 @@ sub new_group {
 sub new_user {
     my ($self,$gid,$login) = @_;
     my $uid=$self->uid();
-    $gid=$self->users_group($uid) if (!$gid);
+    $gid=$self->gid($uid) if (!$gid);
     $gid=$self->{'sql'}->quote($gid);
     $login=$self->{'sql'}->quote($login);
     my $sqlstmt="select permissions(groups_perms.pid,$uid) from groups_perms where groups_perms.gid=$gid";

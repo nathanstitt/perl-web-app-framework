@@ -481,7 +481,7 @@ sub uid {
 	    $uid = $self->{'user'}->{'uid'};
 	} else {
 	    $login=$self->{'sql'}->quote($login);
-	    my $sqlstmt="select id from users where login=$login";
+	    my $sqlstmt="select id from users wuserhere login=$login";
 	    $uid = $self->{'sql'}->selectrow_array($sqlstmt) ||
 		$self->error->log_error
 		  ('Failed to find user id',"OmniTurtle::UserGroups::uid, $sqlstmt" 
@@ -883,9 +883,9 @@ The inverse of the above.  Will return the login of either the current user, or 
 
    print "Hello, ".$ug->uid();
 
-=head2 users_group 
+=head2 group 
  
- returns a reference to an alpabetically sorted array containing the group a user belongs to.  
+ returns an array containing the group id and name that a user belongs to.  
 
 
 

@@ -68,9 +68,9 @@ sub test {
   return "hello, this is a test\n";
 }
 
-sub set_template  {
+sub set  {
     my $self = shift;
-    my $template=$self->_load_template(shift);
+    my $template=$self->_load(shift);
     if ($template){
       my $rs = sub {
 	my $self=shift;
@@ -95,7 +95,7 @@ sub set_template  {
     }
 }
 
-sub templates {
+sub list {
     my $self = shift;
     my ($tid_length,$name,$sqlstmt,%templates);
     my $template = shift; 
@@ -149,7 +149,7 @@ sub templates {
     }
 }
 
-sub template {
+sub source {
     my ($self,$template)=@_;
     my ($tid_length,$name,$sqlstmt,%template);
     my $uid = $self->{'sql'}->quote($self->{'perms'}->uid());
@@ -165,8 +165,6 @@ warn $template;
     } else {
 	$sqlstmt="''";
     }
-
-
     $sqlstmt="
         select  
             m.name as name, 
@@ -205,8 +203,75 @@ warn $sqlstmt;
 	}
 }
 
-sub update_template {
-  my ($self,$name,$text) = @_;
+sub update {
+    my $self = shift;
+    my (%params) = @_;
+    my $uid
+    if (
+	(($params{'type'} ne 'user') or ($params{'type'} ne 'group') or ($params{'type'} ne 'site'))
+	or (!$params{'template'})
+	or (!$params{'name'})
+       ){
+	$self->error->log_error
+	    (undef,"OmniTurtle::Template::modify called incorectly, wrong paramters",0,0);
+    }
+    
+    $tid_length=$params{'name'}=~s|/|/|g; # quick hack to get len of tid.
+    $tid_length*=2;
+    $template=~s|^/||;
+    if ($template){
+	my ($last) = $template=~m|^.*/(.*)$|g;
+	$last=$template if (!$last);
+	$last = $self->{'sql'}->quote($last);
+	$sqlstmt = "(select tid from template where length(tid) = $tid_length and name = $last)";
+    } else {
+	$sqlstmt="''";
+    }
+    my ($uid,$gid) = (' ',' ');
+    if ($params{'type'} eq 'user'){
+	$uid=$self->{'perms'}->uid();
+    } elsif $params{'type'} eq 'group') {
+	$gid = $self->{'perms'}->gid();
+    }
+    
+    $sqlstmt="update templates_text set (
+       temp_id,uid,gtid,template
+   ) values (
+       (select template_id(id) from template where tid = $sqlstmt),$gid,$params{'template'})";
+
+
+
+
+    # First find any TMPL_INCLUDE's in the template.
+
+    
+
+    while ($string=~s/
+       <(?:!--\s*)?
+       \/?[Tt][Mm][Pp][Ll]_[Ii][Nn][Cc][Ll][Uu][Dd][Ee]
+    \s*
+    # NAME attribute
+   (?:
+      ([Nn][Aa][Mm][Ee])
+      \s*=\s*
+     (?:
+          "([^">]*)" # $4 => double-quoted NAME value "
+      |
+          '([^'>]*)' # $5 => single-quoted NAME value
+      |
+	  ([^\s=>]*)  # $6 => unquoted NAME value
+     )
+  )
+  .*?
+      (?:--)?>
+//sx){
+
+#next if ($1 ne 'NAME');
+
+		    print "$1 = ".($2 || $3 || $4)."\n";
+}
+
+
   my $Omni = OmniTurtle->instance();
   $name=$Omni->sql->quote($name);
   $text=$Omni->sql->quote($text);
@@ -214,7 +279,9 @@ sub update_template {
   $Omni->sql->do("update templates set template=$text where name=$name");
 }
 
-sub _load_template {
+
+
+sub _load {
     my $self = shift;
     my $template = shift;
     if ($self->{'cache'}{$template}{id}){
@@ -223,7 +290,7 @@ sub _load_template {
 	my $uid = $self->{'sql'}->quote('');
 	$self->{'error'}->log_error
 	    (undef,
-	     "OmniTurtle::Template::_load_template missed cache for $template",0,0);
+	     "OmniTurtle::Template::_load missed cache for $template",0,0);
 	my $name;
 	$template=~s#^/##;
 	my @path = split('/', $template);
@@ -266,7 +333,7 @@ sub _load_template {
 	} else {
 	    $self->error->log_error
 		('Failed to retrieve template',
-		 "OmniTurtle::Template::_load_template for $template, $sqlstmt" 
+		 "OmniTurtle::Template::_load for $template, $sqlstmt" 
 		 .$self->{'sql'}->errstr,2,1);
 	    return;
 	}
