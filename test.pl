@@ -1,6 +1,11 @@
 #!/usr/bin/perl -w
 
 use strict;
+
+use DBD::Pg;
+my $dbh = DBI->connect("DBI:Pg:dbname=omniturtle", "nas", "") || die "can't connect!";
+
+__END__
 my %strings;
 my $match="fa";
 print "matching $match\n";

@@ -21,9 +21,29 @@ sub new {
 
 sub handler {
     my $self = shift;
+    my ($upperp,$template,$Omni,$path,@upper_links);
+    $Omni = OmniTurtle->instance();
 
-    my $Omni = OmniTurtle->instance();
- 
+    $path = $Omni->{'request'};
+    push (@upper_links,
+	      {
+	       'link' => "/templates/index",
+	       'name' => 'Home',
+	      }
+	     );
+
+    foreach (split/\//,$path){
+	next if (!$_);
+	$upperp.="/".$_;
+	push (@upper_links,
+	      {
+	       'link' => '/templates/index'.$upperp,
+	       'name' => $_,
+	      }
+	     );
+    }
+
+
     if ($Omni->cgi->param('template_text') && $Omni->cgi->param('text_id') ){
 	$Omni->template->modify
 	    ($Omni->cgi->param('text_id'),
@@ -33,17 +53,19 @@ sub handler {
 	$Omni->template->param(message => 'Template modified!');
     }
 
-    $Omni->template->set('/template.modify');
-    $Omni->template->param(
-			   name => $Omni->{'request'},
-			  );
-        $Omni->cgi->set_header();
-    my $template=$Omni->template->source($Omni->{'request'});
+    $Omni->template->set('/templates/modify');
+
+    $template=$Omni->template->source($Omni->{'request'});
+
     $Omni->template->param
       (
-       template_text => $$template,
-       template_name => $Omni->{'request'},
-       text_id => $Omni->template->text_id($Omni->{'request'}),
+       'URL.TEMPLATES.LIST'			  => '/templates/index',
+       'URL.TEMPLATES.MODIFY'			  => '/templates/modify',
+       'upper-tree-branch'			  => \@upper_links,
+       template_text				  => $$template,
+       name					  => $Omni->{'request'},
+       template_name				  => $Omni->{'request'},
+       text_id					  => $Omni->template->text_id($Omni->{'request'}),
       );
 }
 

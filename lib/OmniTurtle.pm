@@ -1,7 +1,18 @@
 package OmniTurtle;
 
-
-use Apache::Session::Postgres;
+##########################################################################################
+# Copyright 2001, Nathan Stitt.  All rights reserved.
+#
+# This module is free software; you can redistribute it and/or modify it
+# under the terms of either:
+# a) the GNU General Public License as published by the Free Software
+#   Foundation; either version 2, or (at your option) any later version,
+# or
+# b) the "Artistic License" which comes with this module.
+#
+# The most recent version and docs are available at:
+# http://www.stitt.org/
+##########################################################################################
 
 use strict;
 use base qw(Class::Singleton);
@@ -29,7 +40,7 @@ sub _new_instance {
 #
 # This calls the subroutines below
 # to populate various bits of the object. Order is
-# important, since some init methods rely on other info
+# important, since some init methods rely on others
 # already being there.
 ##
 sub fire_it_up {
@@ -44,7 +55,7 @@ sub fire_it_up {
     $self->{'cgi'} = new CGI::Minimal;
 
     # add our all important database connection!
-    $self->{'sql'} = DBI->connect("DBI:Pg:dbname=slashdot-ng", "nathan", "") || die "can't connect!";
+    $self->{'sql'} = DBI->connect("DBI:Pg:dbname=omniturtle", "nas", "") || die "can't connect!";
 
     $self->{'template'} = new OmniTurtle::Template;
 
@@ -68,7 +79,7 @@ sub fire_it_up {
 # a bunch of generic functions so we can do things like:
 # $Omni->cgi->param() rather than $Omni->{'cgi'}->param().  I think
 # it just looks a lot neater this way, and it helps
-# to inforce our use strict param.   Of course this
+# to enforce our use strict param.   Of course this
 # comes with a cost, as it adds a few milliseconds on
 # to our request.  I don't use them internally for that
 # reason, but I encourage you to do so in your code.
@@ -119,6 +130,7 @@ sub cleanup_your_mess {
     $self = {};
     undef $self;
     warn "cleaned up!";
+
 }
 
 sub DESTROY {
@@ -133,12 +145,12 @@ sub DESTROY {
 
 sub _set_sessions {
   my $self = shift;
-	
+
   # first set up our internal session.  This is used for storage of varibles that need to be
   # shared between the apache children.
   undef my (%internal_session);
   unless (
-	  eval {tie %internal_session, 'Apache::Session::Postgres', '78a7a9d3a28f1e02d09d991f4a2a2c47',
+	  eval {tie %internal_session, 'Apache::Session::Postgres', '6b9cad60a3ebc3d75b5b1b2cf2083807',
 		    { Handle => $self->{'sql'}, Commit => 0 };
 	    }) {
       die "  (OmniTurtle::set_session) Invalid internal cookie.  $@.\nThis is BAD,BAD,BAD!" if $DEBUG;
@@ -147,12 +159,12 @@ sub _set_sessions {
   # make Session a member of $self
   $self->{site} = \%internal_session;
 
-  warn scalar(localtime)."  (OmniTurtle::set_session) Got cookie, session is ".$self->{'cookies'}->{bbcookie} if $DEBUG;
+ # warn scalar(localtime)."  (OmniTurtle::set_session) Got cookie, session is ".$self->{'cookies'}->{bbcookie} if $DEBUG;
 
-  # 78a7a9d3a28f1e02d09d991f4a2a2c47  is the key for our internal session where the program
+  # 6b9cad60a3ebc3d75b5b1b2cf2083807  is the key for our internal session where the program
   # shares data between the apache processes.
   # don't want some 'clever' guy passing us a cookie named that now do we?
-  if ($self->{'cookies'}->{bbcookie} ne "78a7a9d3a28f1e02d09d991f4a2a2c47"){
+  if ($self->{'cookies'}->{bbcookie} ne "6b9cad60a3ebc3d75b5b1b2cf2083807"){
     $self->{SESSION_KEY} = $self->{'cookies'}->{bbcookie} || undef;
   }
   $self->{GOT_COOKIE} = 1 if ($self->{SESSION_KEY});
@@ -172,7 +184,6 @@ sub _set_sessions {
   # make Session a member of $self
   $self->{'user'} = \%user_session;
   warn scalar(localtime)."  (OmniTurtle::set_session) SESSION KEY is ".$self->{user}->{'_session_id'} if $DEBUG;
-
   return $self;
 }
 

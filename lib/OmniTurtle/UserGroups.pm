@@ -1,30 +1,18 @@
 package OmniTurtle::UserGroups;
 
 ##########################################################################################
-# This module contains all the datbase independant
-# code for the usergroups module.
-# methods that involve database specific calls
-# such as joins or subselects
-# should be all placed into a class that will inherit
-# this class.
+# Copyright 2001, Nathan Stitt.  All rights reserved.
 #
-# For an example of this see
-# OmniTurtle::UserGroups::Postgresql
+# This module is free software; you can redistribute it and/or modify it
+# under the terms of either:
+# a) the GNU General Public License as published by the Free Software
+#   Foundation; either version 2, or (at your option) any later version,
+# or
+# b) the "Artistic License" which comes with this module.
 #
-# See the bottom of this file for the POD documentation.  Search for the
-# string '=head'.
-#
-# You can run this file through either pod2man or pod2html to produce pretty
-# documentation in manual or html file format (these utilities are part of the
-# Perl 5 distribution).
-#
-# Copyright 2000, Nathan Stitt.  All rights reserved.
-# It may be used and modified freely under the either the GPL or Artistic Licenses,
-# Accordingly, you may modify this module as you wish, but if you redistribute a
-# modified version, I request that this copyright notice remain attached to the
-# file, along with a note listing the modifications you have made.
+# The most recent version and docs are available at:
+# http://www.stitt.org/
 ##########################################################################################
-
 
 @ISA = qw(Crypt::PasswdMD5);
 use Crypt::PasswdMD5;

@@ -1,6 +1,14 @@
 package OmniTurtle;
+
+##########################################################################################
+# Copyright 2000, Nathan Stitt.  All rights reserved.
+# It may be used and modified freely under the either the GPL or Artistic Licenses,
+# Accordingly, you may modify this module as you wish, but if you redistribute a
+# modified version, I request that this copyright notice remain attached to the
+# file, along with a note listing the modifications you have made.
+##########################################################################################
+
 use strict;
-use CGI::Cookie;
 
 my $DEBUG = 1;
 
@@ -52,9 +60,10 @@ sub set_cookie {
     my $cookie=$self->user->{'_session_id'};
     # If the cookie we have doesn't match their session id, send a new one. Whee!!
     if ($self->{cookies}->{'bbcookie'} ne $cookie) {
-	warn "  (OmniTurtle::CookieUtils) Setting fresh cookie session=$cookie;expires=$expire_formatted;path=$cookie_path;domain=$cookie_domain\n" if ($DEBUG);
+	warn "  (OmniTurtle::CookieUtils) Setting fresh cookie session=$cookie;expires=$expire_formatted;path=/;domain=$cookie_domain\n" if ($DEBUG);
 	my $c = new CGI::Cookie(-name    =>  'bbcookie',
 				-value   =>  $cookie,
+				-path    =>  '/',
 				-expires =>  '+3M');
 	$self->apache->header_out('Set-Cookie',$c);
     }

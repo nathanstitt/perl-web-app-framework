@@ -1,141 +1,4 @@
-
-drop sequence templates_names_seq;
-create sequence templates_names_seq;
-drop table templates;
-create table templates_names (
- id integer default nextval('templates_names_seq') primary key,
- tid text not null,
- name varchar(30)
-);
-create index templates_index1 on templates_names(name);
-create unique index templates_index2 on templates_names(tid);
-
-drop sequence templates_text_seq;
-create sequence templates_text_seq;
-drop table templates_text;
-create table templates_text (
- id integer default nextval('templates_text_seq') primary key,
- modified timestamp default now() not null,
- template text
-);
-
-drop sequence templates_users_seq;
-create sequence templates_users_seq;
-drop table templates_users;
-create table templates_users (
- templates_names_id integer references templates_names(id)
-	on delete cascade,
- templates_text_id integer references templates_text(id)
-	on delete cascade,
- uid integer references users(uid)
-	on delete cascade
-);
-create unique index templates_users_index1 on templates_users(templates_names_id,uid);
-
-drop sequence templates_groups_seq;
-create sequence templates_groups_seq;
-drop table templates_groups;
-create table templates_groups (
- templates_names_id integer references templates_names(id)
-	on delete cascade,
- templates_text_id integer references templates_text(id)
-	on delete cascade,
- gtid text references groups(tid)
-	on delete cascade,
-);
-create unique index templates_groups_index1 on templates_groups(templates_names_id,gtid);
-
-drop table templates_includes;
-create table templates_includes (
- templates_text_id integer references templates_text(id)
-	on delete cascade,
- templates_names_id integer references templates_names(id)
-	on delete cascade
-);
-create index templates_includes_index1 on templates_includes(templates_text_id);
-create index templates_includes_index2 on templates_includes(templates_names_id);
-
-drop table templates_perms;
-create table templates_perms
-(
- template_text_id integer references templates_text(id)
-	on delete cascade,
- perm_object integer references perm_objects(pid)
-	on delete cascade
-);
-create unique index templates_perms_index on templates_perms(template_text_id,perm_object);
-
-drop table templates_archives;
-create table templates_archives
-(
- template_text_id integer references templates_text(id) not null
-	on delete cascade,
- version decimal null,
- created timestamp default now() not null,
- template text not null
-);
-create unique index templates_archive_index on templates_archives(template_text_id,version);
-
--- a function that when passed a id from a template
--- will return a string like /test/tester/test2
-drop function template_path(text);
-CREATE function template_path(text) returns text as 
-'DECLARE
-    template_tid ALIAS FOR $1;
-    temp RECORD;
-    return_val text;
- BEGIN
-   return_val:='''';
-   FOR temp IN select name from templates_names where tid <<< template_tid or tid=template_tid order by tid desc LOOP
-      if return_val = '''' THEN
-        return_val:=temp.name;
-      else
-        return_val:=temp.name||''/''||return_val;
-      END if;
-   END LOOP;
-   return ''/''||return_val;
- END;' 
-language 'plpgsql';
-
-
--- A function that when passed a template id and a userid,
--- will return the id from the templates_text table to use.
-drop function template_id(int,int);
-CREATE FUNCTION template_id(int,int) RETURNS int AS
-   'DECLARE
-	template_id ALIAS for $1;
-	user ALIAS for $2;
-	return_val int;
-   BEGIN
-	select 
-		u.templates_text_id
- 	from 
-		templates_users u
-	into
-		return_val
-	where
-		u.templates_names_id = template_id
-	and
-		u.uid = user;
-	IF NOT FOUND THEN
-		select 
-			g.templates_text_id
-	 	from 
-			templates_groups g
-		into
-			return_val
-		where
-			g.templates_names_id = template_id
-		and
-			g.gtid <<< gtid(user) or g.gtid = gtid(user);
-	END IF;
-	RETURN return_val;
-   END;'
-language 'plpgsql';
-
-
 drop function gtid(int);
-
 CREATE FUNCTION gtid(int) RETURNS text AS
    'DECLARE
 	user ALIAS for $1;
@@ -170,7 +33,6 @@ CREATE FUNCTION gid(int) RETURNS int AS
 	RETURN return_val;
    END;'
 language 'plpgsql';
-
 
 drop function templates_names_next_tid(int);
 create function templates_names_next_tid(int) returns text as
@@ -446,16 +308,14 @@ language 'plpgsql';
 --------------------------------------------------
 --- create a base for our group tree
 --------------------------------------------------
-insert into groups (gid,rid,tid,name) values (1,1,'00','Default Group!');
+insert into groups (gid,rid,tid,name) values (1,1,'','Default Group!');
 
 --------------------------------------------------
 --- The master user.  All power comes from here :)
 --- gotta love that Judeo-Christian ethic ehh?
 --  The default password is: change_me
 --------------------------------------------------
-insert into users (gtid,login,password) values ('00','god','$1$xxpcyyE4$jYfrZnrMdNc4mVfv0SY011');
-
-
+insert into users (gtid,login,password) values ('','god','$1$xxpcyyE4$jYfrZnrMdNc4mVfv0SY011');
 
 --------------------------------------------------
 --- now make our 'god' a true god by giving him
@@ -464,4 +324,3 @@ insert into users (gtid,login,password) values ('00','god','$1$xxpcyyE4$jYfrZnrM
 insert into perm_objects (tid,name) values ('','root');
 
 insert into user_permissions (ptid,uid,permissions) values ('',1,15);
-

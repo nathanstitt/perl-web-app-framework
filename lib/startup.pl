@@ -1,12 +1,12 @@
-
 use strict;
 use vars qw($q);
 
-use lib "/home/nathan/web-app-framework/lib";
+use lib "/home/nas/web-app-framework/lib";
 use Apache::Status;
 use Apache::Session::Postgres;
 
 use CGI::Minimal;
+use CGI::Cookie;
 use Class::Singleton;
 use Time::CTime;
 use OmniTurtle;
@@ -19,12 +19,13 @@ use OmniTurtle::UserGroups::Postgresql;
 use OmniTurtle::Template;
 use HTML::Template;
 
-use Apache::DBI; 
+use Apache::Session::Postgres;
+use Apache::DBI;
 my $db_name = 'slashdot-ng';
 my $db_host = 'localhost';
-my $db_user = 'nathan';
+my $db_user = 'nas';
 my $db_pass = '';
 my $data_source = "DBI:Pg:database=$db_name:host=$db_host";
-Apache::DBI->connect_on_init("DBI:Pg:dbname=slashdot-ng", "nathan", "");
+Apache::DBI->connect_on_init("DBI:Pg:dbname=omniturtle", "nas", "");
 
 1;

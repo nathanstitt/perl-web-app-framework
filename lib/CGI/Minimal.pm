@@ -132,7 +132,7 @@ sub set_header {
     my ($self,$header) = @_;
     my $Omni = OmniTurtle->instance();
     if (!$Omni->{'header'}){
-	$header = "Content-type: text/html \n\n" if (!$header);
+	$header = "Content-type: text/html \n\r" if (!$header);
 	print $header;
 	$Omni->{'header'}=$header;
     }

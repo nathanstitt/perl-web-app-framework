@@ -1,11 +1,17 @@
 package OmniTurtle::UserGroups::Utils::HTML;
 
 ##########################################################################################
-# Copyright 2000, Nathan Stitt.  All rights reserved.
-# It may be used and modified freely under the either the GPL or Artistic Licenses,
-# Accordingly, you may modify this module as you wish, but if you redistribute a
-# modified version, I request that this copyright notice remain attached to the
-# file, along with a note listing the modifications you have made.
+# Copyright 2001, Nathan Stitt.  All rights reserved.
+#
+# This module is free software; you can redistribute it and/or modify it
+# under the terms of either:
+# a) the GNU General Public License as published by the Free Software
+#   Foundation; either version 2, or (at your option) any later version,
+# or
+# b) the "Artistic License" which comes with this module.
+#
+# The most recent version and docs are available at:
+# http://www.stitt.org/
 ##########################################################################################
 
 use strict;

@@ -1,5 +1,19 @@
 package HTML::Template;
 
+##########################################################################################
+# This module has been modified from it's original version as published by Sam Tregar,
+# sam@tregar.com.  I have added options to:
+#    set varibles on an included file,
+#    allow includes to be handled by a code reference,
+#
+# I have offered my modifications to the author however, he is not interested in
+# incorporating them at this time, as he (perhaps understandably) feels they add to much
+# complexity to the use of the module.
+#
+# for more information on the excellent original version see the
+# CPAN version of HTML::Template
+##########################################################################################
+
 $HTML::Template::VERSION = '2.3';
 
 =head1 NAME

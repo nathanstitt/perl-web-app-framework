@@ -1,8 +1,15 @@
 package OmniTurtle::UserGroups::Postgresql;
 
 ##########################################################################################
-# This is a postgresql specific access class for the UserGroups module.  It implements all the
-# sql specific methods from the Generic UserGroups module in an optimized fashion for Postgresql.
+# This module contains all the datbase independant
+# code for the usergroups module.
+# methods that involve database specific calls
+# such as joins or subselects
+# should be all placed into a class that will inherit
+# this class.
+#
+# For an example of this see
+# OmniTurtle::UserGroups::Postgresql
 #
 # See the bottom of this file for the POD documentation.  Search for the
 # string '=head'.
@@ -11,11 +18,11 @@ package OmniTurtle::UserGroups::Postgresql;
 # documentation in manual or html file format (these utilities are part of the
 # Perl 5 distribution).
 #
-# Copyright 2000, Nathan Stitt.  All rights reserved.
-# It may be used and modified freely under the either the GPL or Artistic Licenses,
-# Accordingly, you may modify this module as you wish, but if you redistribute a
-# modified version, I request that this copyright notice remain attached to the
-# file, along with a note listing the modifications you have made.
+##########################################################################################
+#
+# This is a postgresql specific access class for the UserGroups module.  It implements all the
+# sql specific methods from the Generic UserGroups module in an optimized fashion for Postgresql.
+#
 ##########################################################################################
 
 @ISA = qw( OmniTurtle::UserGroups );

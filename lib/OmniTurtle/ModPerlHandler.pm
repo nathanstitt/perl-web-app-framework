@@ -1,20 +1,30 @@
 package OmniTurtle::ModPerlHandler;
 
-#use strict;
-use OmniTurtle;
+##########################################################################################
+# Copyright 2001, Nathan Stitt.  All rights reserved.
+#
+# It may be used and modified freely, but I do request that this copyright
+# notice remain attached to the file.  You may modify this module as you 
+# wish, but if you redistribute a modified version, please attach a note
+# listing the modifications you have made.
+#
+# The most recent version and docs are available at:
+# http://www.stitt.org/
+##########################################################################################
+
 my $DEBUG = 1;
 my $DB_DEBUG = 0;
 my $PARANOID = 1;
 
 sub handler {
-    warn scalar(localtime)." <<ApacheHandler>> I've got this one...\n" if $DEBUG;
+
     my $Omni = OmniTurtle->instance();
     $Omni->fire_it_up();
 
 # Manually log in 'god' for debugging  use
 $Omni->{'user'}->{'uid'}=1;
 
-    warn "fired up the machine";
+    warn "---------------------------------------------------------------------------------\n";
     $Omni->set_cookie();
  #   $Omni->log_error('test public msg','test private msg',2,1);
 
@@ -23,6 +33,7 @@ $Omni->{'user'}->{'uid'}=1;
     die "What the hell? Request is:\n$ENV{'REQUEST_URI'}" if (length $ENV{'REQUEST_URI'} > 200);
 
     $Omni->{'request'} = $ENV{'REQUEST_URI'};
+    $Omni->{'request'} =~s/\?.*//;
     foreach my $module (keys %{$Omni->{'sub_handlers'}}){
 	if ($Omni->{'request'} =~m/^$Omni->{'sub_handlers'}->{$module}->{'url'}/){
 	    $Omni->{'request'} =~s|^/.*?/||;
@@ -42,7 +53,7 @@ $Omni->{'user'}->{'uid'}=1;
     $Omni->set_cookie();
 
     # send our header
-    $Omni->cgi->set_header();
+    $Omni->{'apache'}->content_type('text/html');
 
     if (defined $Omni->{'template'}){
 	print $Omni->template->output();
