@@ -1,16 +1,43 @@
-#!/usr/bin/perl
+#!/usr/bin/perl -w
 
-$string="/test/tesa/fa";
+use strict;
 
-($len)=$string=~m|/(.*)?$|g;
+my $string="<TMPL_INCLUDE NAME=\"filename.tmpl\" BODY=\'TE SST\' GLUE=red BARN=\"blue\"> fads";
+print $string."\n";
+while ($string=~s/
+       \s*(?:
+	(\w*)=
+	   (?:
+	    \"([^\">]*)\"
+	    |
+	    \'([^\'>]*)\'
+	    |
+	    ([\w]*)
+	   )
 
-#$countw += s/$word/$word/g;
+	  )
+       //sx){
+  next if ($1 eq "NAME");
+  print "$1 = ".($2 || $3 || $4)."\n";
 
-print $len;
+}
+
+
+
+
+
 
 __END__
-package A;
 
+ $string="<TMPL_INCLUDE NAME=\"filename.tmpl\" BODY=TEST GLUE=red> fads \n";
+package A;
+	   (?
+	    \"([^\">]*)\"
+	    |
+	    \'([^\'>]*)\'
+	    |
+	    ([\w]*)
+	   )
 sub new {
     my $self = bless( {}, shift );
     $self->{'test'}=new B;

@@ -896,6 +896,8 @@ sub new {
                case_sensitive => 0,
                filter => [],
 	       include_handler => 0,
+	       include_set_vars => 1,
+	       include_over_write_vars => 0,
               );
   
   # load in options supplied to new()
@@ -1624,7 +1626,7 @@ sub _parse {
   my @pstacks = ([]);
   *pstack = $pstacks[0];
   $self->{parse_stack} = $pstacks[0];
-  
+
   # the pmap binds names to VARs, LOOPs and IFs.  It allows param() to
   # access the right variable.  NOTE: output() does not look at the
   # pmap at all!
@@ -1645,7 +1647,7 @@ sub _parse {
   # LOOPs it isn't possible to make the link right away.
   my @ucstacks = ([]);
   *ucstack = $ucstacks[0];
-  
+
   # the loopstack is another temp stack for closing loops.  unlike
   # those above it doesn't get scoped inside loops, therefore it
   # doesn't need the typeglob magic.
@@ -1671,7 +1673,7 @@ sub _parse {
   # all the tags that need NAMEs:
   my %need_names = map { $_ => 1 } 
     qw(TMPL_VAR TMPL_LOOP TMPL_IF TMPL_UNLESS TMPL_INCLUDE);
-    
+
   # variables used below that don't need to be my'd in the loop
   my ($name, $which, $escape);
 
@@ -1690,9 +1692,9 @@ sub _parse {
  CHUNK: for (my $chunk_number = 0;
 	    $chunk_number <= $last_chunk;
 	    $chunk_number++) {
-    next unless defined $chunks[$chunk_number]; 
+    next unless defined $chunks[$chunk_number];
     my $chunk = $chunks[$chunk_number];
-    
+
     # a general regex to match any and all TMPL_* tags 
     if ($chunk =~ /^<
                     (?:!--\s*)?
@@ -1734,7 +1736,7 @@ sub _parse {
                     )* # allow multiple ESCAPEs
 
                     \s*
-                    
+
                     # NAME attribute
                     (?:
                       (?:
@@ -1748,8 +1750,8 @@ sub _parse {
                         |
                         ([^\s=>]*)  # $6 => unquoted NAME value
                       )
-                    )? 
-                    
+                    )?
+
                     \s*
 
                     # ESCAPE attribute
@@ -1772,7 +1774,7 @@ sub _parse {
 
                     \s*
 
-                    (?:--)?>                    
+                    (?:--)?>
                     (.*) # $9 => $post - text that comes after the tag
                    $/sx) {
 
@@ -1781,7 +1783,7 @@ sub _parse {
       $escape = $3 || $8;
       $escape = 0 if $2 || $7; # ESCAPE=0 
       $escape = 0 unless defined($escape);
-      
+
       # what name for the tag?  undef for a /tag at most, one of the
       # following three will be defined
       undef $name;
@@ -1799,14 +1801,14 @@ sub _parse {
 
       # die if we got an escape but can't use one
       die "HTML::Template->new() : ESCAPE option invalid in a $which tag at $fname : line $fcounter." if ( $escape and ($which ne 'TMPL_VAR'));
-        
+
       # take actions depending on which tag found
       if ($which eq 'TMPL_VAR') {
 	$options->{debug} and print STDERR "### HTML::Template Debug ### $fname : line $fcounter : parsed VAR $name\n";
 	
 	# if we already have this var, then simply link to the existing
-	# HTML::Template::VAR, else create a new one.        
-	my $var;        
+	# HTML::Template::VAR, else create a new one.
+	my $var;
 	if (exists $pmap{$name}) {
 	  $var = $pmap{$name};
 	  (ref($var) eq 'HTML::Template::VAR') or
@@ -2013,6 +2015,7 @@ sub _parse {
 	$cond->[HTML::Template::COND::JUMP_ADDRESS] = $#pstack;
 	
       } elsif ($which eq 'TMPL_INCLUDE') {
+warn $which;
 	# handle TMPL_INCLUDEs
 	$options->{debug} and print STDERR "### HTML::Template Debug ### $fname : line $fcounter : INCLUDE $name \n";
 	
@@ -2045,13 +2048,33 @@ sub _parse {
 	}
 	# call filters if necessary
 	$self->_call_filters(\$included_template) if @{$options->{filter}};
-	
+
 	if ($included_template) { # not empty
 	  # handle the old vanguard format - this needs to happen here
 	  # since we're not about to do a next CHUNKS.
 	  $options->{vanguard_compatibility_mode} and 
 	    $included_template =~ s/%([-\w\/\.+]+)%/<TMPL_VAR NAME=$1>/g;
-	  
+
+	  if ($options->{include_set_vars}){
+	    my $include=$chunk;
+	    while ($include=~s/
+		   \s*(?:
+		       (\w*)=
+		       (?:
+			\"([^\">]*)\"
+			|
+			\'([^\'>]*)\'
+			|
+			([\w]*)
+		       )
+		      )
+		   //sx){
+	      next if (lc($1) eq "name");
+	      if ($options->{include_over_write_vars} || $self->query(name => $1)){
+		$self->param($1,($2 || $3 || $4));
+	      }
+	    }
+	  }
 	  # collect mtimes for included files
 	  if ($options->{cache} and !$options->{blind_cache}) {
 	    $self->{included_mtimes}{$filepath} = (stat($filepath))[9];
@@ -2276,7 +2299,7 @@ sub param {
   if (!scalar(@_) and !length($type)) {
     my $param = $options->{case_sensitive} ? $first : lc $first;
     
-    # check for parameter existence 
+    # check for parameter existence
     $options->{die_on_bad_params} and !exists($param_map->{$param}) and
       croak("HTML::Template : Attempt to get nonexistent parameter '$param' - this parameter name doesn't match any declarations in the template file : (die_on_bad_params set => 1)");
     
@@ -2828,7 +2851,7 @@ CVS SERVER section.
 
 This is the intended behavior.  <TMPL_LOOP> introduces a separate
 scope for <TMPL_VAR>s much like a subroutine call in Perl introduces a
-separate scope for "my" variables.  
+separate scope for "my" variables.
 
 If you want your <TMPL_VAR>s to be global you can set the
 'global_vars' option when you call new().  See above for documentation
