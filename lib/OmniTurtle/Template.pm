@@ -240,6 +240,37 @@ sub update {
     eval {
 	$self->sql->{AutoCommit} = 0; # start a transaction;
 
+
+	# update the template itself
+	$sqlstmt  = "update templates_text template = 
+          $params{'template'} where id = $params{'id'}";
+	if ( ! $self->{'sql'}->do($_)){
+	    $self->{'error'}->log_error
+		('Could not update template'
+		 ,"OmniTurtle::UserGroups::Postgresql::modify, $sqlstmt".
+		 $self->{'sql'}->errstr,2,1);
+	}
+
+	# make an entry in the archive for this template.
+	$sqlstmt"insert into templates_archive 
+           (temp_id,version,created,template)
+        values
+           ($params{'id'},
+           (select 
+                version+CAST(.1 as numeric) 
+            from 
+                templates_archive
+            where 
+                temp_id=$params{'id'} order by version desc limit 1),
+           now(),$params{'template'})";
+	if ( ! $self->{'sql'}->do($_)){
+	    $self->{'error'}->log_error
+		('Could not add to archive'
+		 ,"OmniTurtle::UserGroups::Postgresql::modify, $sqlstmt".
+		 $self->{'sql'}->errstr,2,1);
+	}
+
+	# delete all template include info in preperation for recalcing it
 	$sqlstmt="delete from templates_included where temp_id = $params{'id'}";
 	if ( ! $self->{'sql'}->do($_)){
 	    $self->{'error'}->log_error
@@ -247,8 +278,8 @@ sub update {
 		 ,"OmniTurtle::UserGroups::Postgresql::modify, $sqlstmt".
 		 $self->{'sql'}->errstr,2,1);
 	}
-	# First find any TMPL_INCLUDE's in the template.
-	while ($string=~s/
+	# find any TMPL_INCLUDE's in the template.
+	while ($params{'template'}=~s/
 	   <(?:!--\s*)?
 	   \/?[Tt][Mm][Pp][Ll]_[Ii][Nn][Cc][Ll][Uu][Dd][Ee]
 	   \s*
@@ -280,37 +311,7 @@ sub update {
 		}
 	    }
 	}
-
-	# now make an entry in the archive for this template.
-
-	$sqlstmt"insert into templates_archive 
-           (temp_id,version,created,template)
-        values
-           ($params{'id'},
-           (select 
-                version+CAST(.1 as numeric) 
-            from 
-                templates_archive
-            where 
-                temp_id=$params{'id'} order by version desc limit 1),
-           now(),$params{'template'})";
-	if ( ! $self->{'sql'}->do($_)){
-	    $self->{'error'}->log_error
-		('Could not add to archive'
-		 ,"OmniTurtle::UserGroups::Postgresql::modify, $sqlstmt".
-		 $self->{'sql'}->errstr,2,1);
-	}
-
-	# and we finally update the template
-	$sqlstmt  = "update templates_text template = 
-          $params{'template'} where id = $params{'id'}";
-	if ( ! $self->{'sql'}->do($_)){
-	    $self->{'error'}->log_error
-		('Could not update template'
-		 ,"OmniTurtle::UserGroups::Postgresql::modify, $sqlstmt".
-		 $self->{'sql'}->errstr,2,1);
-	}
-
+	# finish eval block
     };
     if ( $@ ) {
 	$self->{'sql'}->rollback();
