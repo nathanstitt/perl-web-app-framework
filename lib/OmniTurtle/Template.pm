@@ -68,27 +68,30 @@ sub test {
   return "hello, this is a test\n";
 }
 
-sub set  {
-    my $self = shift;
-    my $template=$self->_load(shift);
+
+sub set {
+    my ($self,$template) = @_;
     if ($template){
-      my $rs = sub {
-	my $self=shift;
-	my $Omni = OmniTurtle->instance();
-	return $Omni->template->test()."hello \n";
-      };
-      $self->{'template'} =
-	    HTML::Template->new( scalarref          => $template,
+	my $include_handler = sub{
+	    my $self=shift;
+	    my $Omni = OmniTurtle->instance();
+	    return $Omni->template->source(shift);
+	};
+	my $template_source=$self->source($template);
+	$self->{'template'} =
+	    HTML::Template->new( scalarref          => $template_source,
 				 die_on_bad_params  => 0,
 				 strict             => 0,
 				 loop_context_vars  => 1,
-                                 global_vars        => 1,
-				 include_handler    => \&$rs,
+				 global_vars        => 1,
+				 include_handler    => \&$include_handler,
 			       );
 	if ($self->{'template'}){
+	    $self->{'template'}->param
+		(tmpl_modified_date => $self->{'cache'}{$template}{'modified'});
 	    return 1;
 	} else {
-	    return undef;
+	    return;
 	}
     } else {
 	return undef;
@@ -110,45 +113,47 @@ sub _template_id_select {
 	my ($last) = $template=~m|^.*/(.*)$|g;
 	$last=$template if (!$last);
 	$last = $self->{'sql'}->quote($last);
-	return "(select $select from template where length(tid) = $tid_length and name = $last)";
+	return "(select $select from templates_names where length(tid) = $tid_length and name = $last)";
     } else {
 	return;
     }
 }
 
 sub list {
-    my $self = shift;
-    my $template = shift;
-    my ($tid_length,$name,$sqlstmt,%templates);
+    my ($self,$template) = @_;
+    my ($sub_select,$tid_length,$name,$sqlstmt,%templates);
     my $uid = $self->{'sql'}->quote($self->{'perms'}->uid());
-    $tid_length=$template=~s|/|/|g; # quick hack to get len of tid.
-    $tid_length*=2;
-    $template=~s|^/||;
-    my $sub_select= $self->_template_id_select($template);
-    if ($sub_select){
-	$sub_select="($sub_select)";
+    if ($template){
+	my $sub_select= $self->_template_id_select('tid',$template);
+	if ($sub_select){
+	    $sub_select="($sub_select)";
+	} else {
+	    $sub_select= "''";
+	}
     } else {
-	$sub_select= '';
+	$sub_select="''";
     }
     $sqlstmt="
         select 
-            m.name as name,
-	    template_id(m.id,1),
-	    m.id,
-	    (select created from templates_archive where temp_id=template_id(m.id,$uid) 
-                    order by version desc limit 1) as created,
-	    permissions((select templates_perms.perm_object from templates_perms 
-		     where templates_perms.template = template_id(m.id,$uid)
-		    ),$uid) as users_permissions
+            n.name as name,
+	    template_id(n.id,$uid),
+	    n.id,
+	    (select modified from templates_text where id=
+                     template_id(n.id,$uid) limit 1) as created,
+	    permissions((select templates_perms.perm_object from 
+                     templates_perms
+		     where templates_perms.template_text_id = 
+                             template_id(n.id,1)
+		    ),1) as users_permissions
 	from
-	    template m
+	    templates_names n
 	where
-	    m.tid >!> $sub_select
-    ";
+	    n.tid >!> $sub_select";
     if ( my $sth = $self->{'sql'}->prepare($sqlstmt) ) {
 	$sth->execute();
 	while (my @row = $sth->fetchrow_array) {
-#	    if ($row[4]>0) {  # only return the template if the user has at least some permissions on it.
+	    # only return the template if the user has at least some permissions on it.
+#	    if ($row[4]>0) {  
 		$templates{$row[0]}={
 				     'id'         => $row[1],
 				     'master_id'  => $row[2],
@@ -160,7 +165,7 @@ sub list {
 	$sth->finish();
 	return \%templates;
     } else {
-	$self->error->log_error
+	$self->{'error'}->log_error
 	    ('Failed to retrieve template listings',
 	     "OmniTurtle::Template::get_templates for $name, $sqlstmt" 
 	     .$self->{'sql'}->errstr,2,1);
@@ -171,61 +176,23 @@ sub list {
 sub source {
     my ($self,$template)=@_;
     my ($tid_length,$name,$sqlstmt,%template);
-    my $uid = $self->{'sql'}->quote($self->{'perms'}->uid());
-warn $template;
-    $tid_length=$template=~s|/|/|g; # quick hack to get len of tid.
-    $tid_length*=2;
-    $template=~s|^/||;
-    if ($template){
-	my ($last) = $template=~m|^.*/(.*)$|g;
-	$last=$template if (!$last);
-	$last = $self->{'sql'}->quote($last);
-	$sqlstmt = "(select tid from template where length(tid) = $tid_length and name = $last)";
+    if ($self->{'cache'}{$template}){
+	return \$self->{'cache'}{$template}{text};
     } else {
-	$sqlstmt="''";
-    }
-    $sqlstmt="
-        select  
-            m.name as name, 
-	    (select template from templates_text where id=template_id(m.id,$uid)) as template, 
-            template_id(m.id,$uid),
-	    m.id, 
-	    (select created from templates_archive where temp_id=template_id(m.id,$uid)  
-                    order by version desc limit 1) as created, 
-	    permissions((select templates_perms.perm_object from templates_perms  
-		     where templates_perms.template = template_id(m.id,$uid) 
-		    ),$uid) as users_permissions 
-	from 
-	    template m 
-	where
-            m.tid = $sqlstmt
-	";
-	if ( my $sth = $self->{'sql'}->prepare($sqlstmt) ) {
-	    $sth->execute();
-	    my @row = $sth->fetchrow_array;
-	    %template=(
-		       'name'       => $row[0],
-		       'template'   => $row[1],
-		       'master_id'  => $row[2],
-		       'created'    => $row[3],
-		       $self->{'perms'}->decode_permissions($row[4]),
-		      );
-	    $sth->finish();
-	    return \%template;
+	$self->_load($template);
+	if ($self->{'cache'}{$template}){
+	    return \$self->{'cache'}{$template}{text};
 	} else {
-	    $self->error->log_error
-		('Failed to retrieve template',
-		 "OmniTurtle::Template::template for $template, $sqlstmt" 
-		 .$self->{'sql'}->errstr,2,1);
 	    return;
 	}
+    }
 }
 
 sub create {
     my ($self,$parent_id,$name) = @_;
     my ($sqlstmt,$perm_id);
     unless ($name and $parent_id){
-	$self->error->log_error
+	$self->{'error'}->log_error
 	    (undef,"OmniTurtle::Template::create called incorectly,wrong paramters"
 	     ,0,0);
 	return;
@@ -294,7 +261,7 @@ sub create {
 	    }
 	} else {
 	    $self->{'error'}->log_error
-		('Access Denied',"OmniTurtle::UserGroups::Template::create",2,1);
+		('Access Denied',"OmniTurtle::Template::create",2,1);
 	    $self->{'sql'}->rollback();
 	    $self->{'sql'}->{AutoCommit} = 1; # turn AutoCommit back on.
 	}
@@ -324,23 +291,13 @@ sub modify {
 	    and $params{'name'}
 	    and $params{'id'}
 	   ){
-	$self->error->log_error
+	$self->{'error'}->log_error
 	    (undef,"OmniTurtle::Template::modify called incorectly, wrong paramters",0,0);
 	return;
     }
     # Wrap the transaction into a eval block.
     eval {
 	$self->sql->{AutoCommit} = 0; # start a transaction;
-
-	# update the template itself
-	$sqlstmt  = "update templates_text template = 
-          $params{'template'} where id = $params{'id'}";
-	if ( ! $self->{'sql'}->do($sqlstmt)){
-	    $self->{'error'}->log_error
-		('Could not update template'
-		 ,"OmniTurtle::UserGroups::Template::modify, $sqlstmt".
-		 $self->{'sql'}->errstr,2,1);
-	}
 
 	# make an entry in the archive for this template.
 	$sqlstmt="insert into templates_archive 
@@ -353,11 +310,22 @@ sub modify {
                 templates_archive
             where 
                 temp_id=$params{'id'} order by version desc limit 1),
-           now(),$params{'template'})";
+                now(),
+                (select tempalte from templates_text where id = $params{'id'}))";
 	if ( ! $self->{'sql'}->do($sqlstmt)){
 	    $self->{'error'}->log_error
 		('Could not add to archive'
-		 ,"OmniTurtle::UserGroups::Template::modify, $sqlstmt".
+		 ,"OmniTurtle::Template::modify, $sqlstmt".
+		 $self->{'sql'}->errstr,2,1);
+	}
+
+	# update the template itself
+	$sqlstmt  = "update templates_text template = 
+          $params{'template'} where id = $params{'id'}";
+	if ( ! $self->{'sql'}->do($sqlstmt)){
+	    $self->{'error'}->log_error
+		('Could not update template'
+		 ,"OmniTurtle::Template::modify, $sqlstmt".
 		 $self->{'sql'}->errstr,2,1);
 	}
 
@@ -366,7 +334,7 @@ sub modify {
 	if ( ! $self->{'sql'}->do($sqlstmt)){
 	    $self->{'error'}->log_error
 		('Could not set include information'
-		 ,"OmniTurtle::UserGroups::Template::modify, $sqlstmt".
+		 ,"OmniTurtle::Template::modify, $sqlstmt".
 		 $self->{'sql'}->errstr,2,1);
 	}
 	# find any TMPL_INCLUDE's in the template.
@@ -397,7 +365,7 @@ sub modify {
 		if ( ! $self->{'sql'}->do($_)){
 		    $self->{'error'}->log_error
 			('Could not set include information'
-			 ,"OmniTurtle::UserGroups::Template::modify, $sqlstmt".
+			 ,"OmniTurtle::Template::modify, $sqlstmt".
 			 $self->{'sql'}->errstr,2,1);
 		}
 	    }
@@ -418,56 +386,63 @@ sub modify {
 
 
 sub _load {
-    my $self = shift;
-    my $template = shift;
+    my ($self,$template) = @_;
+warn $template;
+    if (!$template){
+	$self->{'error'}->log_error
+	    (undef,"OmniTurtle::Template::_load called incorectly,wrong paramters"
+	     ,0,0);
+	return;
+    }
     if ($self->{'cache'}{$template}{id}){
-      return \$self->{'cache'}{$template}{text};
-    } else { #$self->{'perms'}->uid()
-	my $uid = $self->{'sql'}->quote('');
+	return \$self->{'cache'}{$template}{text};
+    } else {
+	my $uid = $self->{'perms'}->uid();
+
+	my $sub_select= $self->_template_id_select('id',$template);
+	if (!$sub_select){
+	    $self->{'error'}->log_error
+		(undef,"OmniTurtle::Template::_load called couln't determine tempalte"
+		 ,0,0);
+	    return;
+	}
+
 	$self->{'error'}->log_error
 	    (undef,
 	     "OmniTurtle::Template::_load missed cache for $template",0,0);
-	my $name;
-	$template=~s#^/##;
-	my @path = split('/', $template);
-	my $first = $self->{'sql'}->quote(shift @path);
-	my $sqlstmt = "select id from template where (tid >>> 
-         (select tid from template where name = $first) or name = $first)";
-	foreach (@path){
-	    $name=$self->{'sql'}->quote($_);
-	    $sqlstmt.=" and (tid >>> 
-         (select tid from template where name = $name) or name = $name)";
-	}
-	$sqlstmt="
+	my $sqlstmt="
           select
-	    template_path(m.tid) as name,
-	    m.id as template_id,
+	    template_path(n.tid) as name,
+	    n.id as template_id,
             t.id as id,
-            t.template as template 
+            t.template as template,
+            t.modified as modified
           from
 	    templates_includes i,
-            template m,
+            templates_names n,
             templates_text t
           where
-            t.id=template_id(m.id,$uid)
+            t.id=template_id(n.id,$uid)
           and
-	    m.id=i.included
+	    n.id=i.templates_names_id
           and
-            i.temp_id=(
-		select template_id(template.id,$uid) from template where id = ($sqlstmt)
+            i.templates_text_id=(
+		select template_id(id,$uid) from templates_names where id = $sub_select
             )
         ";
+warn $sqlstmt;
 	if ( my $sth = $self->{'sql'}->prepare($sqlstmt) ) {
 	    $sth->execute();
 	    while (my @row = $sth->fetchrow_array) {
 		$self->{'cache'}{$row[0]}{id}=$row[1];
 		$self->{'cache'}{$row[0]}{template}=$row[2];
 		$self->{'cache'}{$row[0]}{text} = $row[3];
+		$self->{'cache'}{$row[0]}{modified} = $row[4];
 	    }
 	    $sth->finish();
-	    return \$self->{'cache'}{'/'.$template}{text};
+	    return \$self->{'cache'}{$template}{text};
 	} else {
-	    $self->error->log_error
+	    $self->{'error'}->log_error
 		('Failed to retrieve template',
 		 "OmniTurtle::Template::_load for $template, $sqlstmt" 
 		 .$self->{'sql'}->errstr,2,1);

@@ -1,18 +1,23 @@
 #!/usr/bin/perl -w
 
 use strict;
+my %strings;
+my $match="fa";
+print "matching $match\n";
+$strings{fa}="/test/boo/faf?fasd";
+$strings{fag}="/test/boo/fa/ftest";
+$strings{ftg}="/test/boo/fa";
+foreach my $string (keys %strings){
+    print "$strings{$string}\t";
+$strings{$string}=~s|/test/boo/||;
+print $strings{$string};
+    if ($strings{$string}=~m/^$match([?\/]|$)/){
+	print "\tMATCH!";
+    }
+    print "\n";
+}
 
-my $string="<TMPL_INCLUDE NAME=\"filename.tmpl\" BODY=\'TE SST\' GLUE=red BARN=\"blue\">
-
- fads
-NAME=\"oops.tmpl\"
-blah
-
-asdf
-<TMPL_INCLUDE NAME=\"test.tmpl\" BODY=\'TE SST\'  reS=ga GLUE=red BARN=\"blue\ GLUE=red>
-
-cgfds
-";
+__END__
 #print $string."\n";
 while ($string=~s/
        <(?:!--\s*)?
