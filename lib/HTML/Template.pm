@@ -687,6 +687,33 @@ to 0 to disable this protection.
 
 =item *
 
+include_handler - this option allows you to specify a code reference to
+handle includes.
+
+To use this, simply assign a code reference to the
+include_handerl.  This subroutine will recieve a single arguement - a
+the name that was specified in the include.  It should return the text
+to be included as a single scalar value.  Here is an example of a
+simple handler that will fetch includes from a database.
+
+  my $indlude_handler = sub {
+     my $name = $dbh->quote(shift);
+     my $included_text=$dbh->selectrow_array
+       ("select include from includes where name=$name")
+	 || die "unable to include $name";
+     return $included_text;
+  }
+
+  # process the text held in $template and use the code reference
+  # $include_handler to handle includes.
+  my $template = HTML::Template->new
+      ( scalarref          => $template,
+	include_handler  => \&$include_handler,
+      );
+
+
+=item *
+
 search_path_on_include - if set to a true value the module will search
 from the top of the array of paths specified by the path option on
 every <TMPL_INCLUDE> and use the first matching template found.  The
@@ -727,7 +754,7 @@ FOO!!!" and transforms them into HTML::Template tags:
    my $filter = sub {
      my $text_ref = shift;
      $$text_ref =~ s/!!!ZAP_(.*?)!!!/<TMPL_$1>/g;
-   }   
+   }
 
    # open zap.tmpl using the above filter
    my $template = HTML::Template->new(filename => 'zap.tmpl',
@@ -868,6 +895,7 @@ sub new {
                no_includes => 0,
                case_sensitive => 0,
                filter => [],
+	       include_handler => 0,
               );
   
   # load in options supplied to new()
@@ -1992,25 +2020,29 @@ sub _parse {
 	$options->{no_includes} and croak("HTML::Template : Illegal attempt to use TMPL_INCLUDE in template file : (no_includes => 1)");
 	
 	my $filename = $name;
-	
-	# look for the included file...
-	my @path = split('/', $options->{filepath});
-	my $filepath;
-	if ($options->{search_path_on_include} or not @path) {
-	  $filepath = $self->_find_file($filename);
-	} else {
-	  $filepath = $self->_find_file($filename, \@path);
-	}
-	die "HTML::Template->new() : Cannot open included file $filename : file not found."
-	  unless defined($filepath);
-	die "HTML::Template->new() : Cannot open included file $filename : $!"
-	  unless defined(open(TEMPLATE, $filepath));              
-	
-	# read into the array
 	my $included_template = "";
-        while(read(TEMPLATE, $included_template, 10240, length($included_template))) {}
-	close(TEMPLATE);
+	my $filepath;
+	if ($options->{include_handler}){
+	  croak("HTML::Template->new() : bad value set for include_handler parameter - must be a code ref .")
+	    unless (ref $options->{include_handler} eq 'CODE');
+	  $included_template=$options->{include_handler}->($filename);
+	} else {
+	  # look for the included file...
+	  my @path = split('/', $options->{filepath});
+	  if ($options->{search_path_on_include} or not @path) {
+	    $filepath = $self->_find_file($filename);
+	  } else {
+	    $filepath = $self->_find_file($filename, \@path);
+	  }
+	  die "HTML::Template->new() : Cannot open included file $filename : file not found."
+	    unless defined($filepath);
+	  die "HTML::Template->new() : Cannot open included file $filename : $!"
+	    unless defined(open(TEMPLATE, $filepath));
 	
+	  # read into the array
+	  while(read(TEMPLATE, $included_template, 10240, length($included_template))) {}
+	  close(TEMPLATE);
+	}
 	# call filters if necessary
 	$self->_call_filters(\$included_template) if @{$options->{filter}};
 	

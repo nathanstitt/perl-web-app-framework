@@ -51,7 +51,6 @@ sub permissions {
 	my $Quid = $self->{'sql'}->quote($uid);
 	my $Qobject = $self->{'sql'}->quote($object);
 	my $sqlstmt="select permissions($Qobject,$Quid)";
-warn $sqlstmt;
 	$permissions = $self->{'sql'}->selectrow_array($sqlstmt);
 	if ($self->{'sql'}->err){
 	    $self->error->log_error('Failed to retrieve permissions on object',"OmniTurtle::UserGroups::Postgresql::permissions, $sqlstmt" .$self->{'sql'}->errstr,2,1);

@@ -16,7 +16,7 @@ create table template (
  tid text not null,
  name varchar(30)
 );
-
+select gid,name from groups where (gid = $gid or tid <<< (select tid from groups where gid = $gid))
 drop sequence templates_text_seq;
 create sequence templates_text_seq;
 drop table templates_text;
@@ -49,6 +49,26 @@ and
  	i.temp_id=(
 		select template_id(template.id,1) from template where name = 'user.test'
 	)
+
+
+select id,name from template where (id = $id or tid <<< (select tid from template where id = $id))
+
+ while b loop
+      SELECT name, parent_id INTO temp FROM groups WHERE id=aid;
+      IF NOT FOUND THEN
+        return wynik;
+      END IF;
+      if wynik = '''' THEN
+        wynik:=temp.name;
+      else
+        wynik:=temp.name||sep||wynik;
+      END if;
+      IF temp.parent_id = 0 THEN
+        b:=''f'';
+      ELSE
+        aid:=temp.parent_id;
+      END if;
+    end loop;
 
 
 -- A function that when passed a template id and a userid,

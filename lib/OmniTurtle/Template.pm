@@ -10,6 +10,13 @@ sub new {
     my $class = ref( $pkg ) || $pkg;
     my $self = bless( {}, $class );
     my $Omni = OmniTurtle->instance();
+
+    $self->{'sql'}=$Omni->sql();
+
+    $self->{'user'}=$Omni->{'user'};
+
+    $self->{'error'}=$Omni->{'error'};
+
     $Omni->{'sub_handlers'}->{'template'} = "/templates";
     $self->{'pages'}->{'index'}=new OmniTurtle::Template::Pages::Index;
     $self->{'pages'}->{'modify'}=new OmniTurtle::Template::Pages::Modify;
@@ -53,18 +60,26 @@ sub clear_params {
 	return undef;
     }
 }
-
+sub test {
+  my $self=shift;
+  return "hello, this is a test\n";
+}
 sub set_template  {
     my $self = shift;
     my $template=$self->_load_template(shift);
     if ($template){
+      my $rs = sub {
+	my $self=shift;
 	my $Omni = OmniTurtle->instance();
-	$self->{'template'} =
+	return $Omni->template->test()."hello \n";
+      };
+      $self->{'template'} =
 	    HTML::Template->new( scalarref          => $template,
 				 die_on_bad_params  => 0,
 				 strict             => 0,
 				 loop_context_vars  => 1,
                                  global_vars        => 1,
+				 include_handler    => \&$rs,
 			       );
 	if ($self->{'template'}){
 	    return 1;
@@ -76,10 +91,40 @@ sub set_template  {
     }
 }
 
+create table template (
+ id integer default nextval('template_seq') primary key,
+ tid text not null,
+ name varchar(30)
+);
+
+
 sub get_templates {
-  my ($self) =@_;
-  my $Omni = OmniTurtle->instance();
-  my $sth = $Omni->sql->prepare ("select name,template from templates");
+  my ($self,$name)=@_;
+  my @path = split('/', $name);
+  my $first = $self->{'sql'}->quote(@path);
+  my $sqlstmt = "select pid from template where (tid >>> 
+         (select tid from template where name = $first) or name = $first)";
+  foreach (@path){
+    my $name=$self->sql->quote($_);
+    $sqlstmt.=" and (tid >>> 
+         (select tid from template where name = $name) or name = $name)";
+  }
+  my $sqlstmt="
+    select
+	i.included as id,
+	m.name as name,
+	(select template from templates_text where id=template_id(included,1)) as template 
+    from
+	templates_includes i,
+	template m
+    where
+	m.id=i.included
+    and
+ 	i.temp_id=(
+		select template_id(template.id,1) from template where id = ($sqlstmt)
+	)
+  ";
+  my $sth = $Omni->sql->prepare ($sqlstmt);
   $sth -> execute;
   if ($Omni->sql->err){
       $Omni->error('Failed to retrieve users in group $gid'.$Omni->sql->errstr);

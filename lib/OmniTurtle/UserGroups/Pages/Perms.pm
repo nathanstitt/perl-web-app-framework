@@ -1,4 +1,4 @@
-package OmniTurtle::UserGroups::Pages::Perms;
+\package OmniTurtle::UserGroups::Pages::Perms;
 
 ##########################################################################################
 # Copyright 2000, Nathan Stitt.  All rights reserved.
