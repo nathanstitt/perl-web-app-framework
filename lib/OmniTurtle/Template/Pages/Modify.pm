@@ -24,26 +24,35 @@ sub handler {
 
     my $Omni = OmniTurtle->instance();
 
-    my $path = $Omni->{'request'};
-
-    $Omni->template->set('/template.modify');
+ 
 
     if ($Omni->cgi->param('template_text') && $Omni->cgi->param('text_id') ){
-      $Omni->template->modify($Omni->cgi->param('template'),$Omni->cgi->param('text_'));
-      $Omni->template->param(message => 'Template modified!');
+	$Omni->template->modify
+	    ($Omni->cgi->param('text_id'),
+	     $Omni->{'request'},
+	     $Omni->cgi->param('template_text')
+	    );
+	$Omni->template->param(message => 'Template modified!');
     }
+
+warn $Omni->{'request'};
+
+    $Omni->template->set('/template.modify');
+    
+    $Omni->template->param(
+			   name => $Omni->{'request'},
+			  );
+    
 
     $Omni->cgi->set_header();
 
-    my $template=$Omni->template->source($path);
-
-    my $text_id=$Omni->template->text_id($path);
+    my $template=$Omni->template->source($Omni->{'request'});
 
     $Omni->template->param
       (
        template_text => $$template,
-       template_name => "$path",
-       text_id => $text_id,
+       template_name => $Omni->{'request'},
+       text_id => $Omni->template->text_id($Omni->{'request'}),
       );
 
 

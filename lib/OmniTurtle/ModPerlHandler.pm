@@ -28,7 +28,7 @@ $Omni->{'user'}->{'uid'}=1;
 	    $Omni->{'request'} =~s|^/.*?/||;
 	    if ($Omni->{'request'}){
 		foreach my $page (keys %{$Omni->{$module}->{'pages'}}){
-		    if ($Omni->{'request'} =~s/^$page([?\/]|$)//){
+		    if ($Omni->{'request'} =~s/^$page([?\/]|$)/\//){
 			$Omni->{$module}->{'pages'}->{$page}->handler();
 		    }
 		}

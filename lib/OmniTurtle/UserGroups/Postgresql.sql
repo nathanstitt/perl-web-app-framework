@@ -8,11 +8,6 @@ create table perm_objects(
 );
 create unique index perms_objects_indx on perm_objects(tid);
 
-
-
-
-
-
 drop sequence templates_names_seq;
 create sequence templates_names_seq;
 drop table templates;
@@ -54,7 +49,6 @@ create table templates_groups (
 );
 create unique index templates_groups_index1 on templates_groups(templates_names_id,gtid);
 
-
 drop table templates_includes;
 create table templates_includes (
  templates_text_id integer references templates_text(id),
@@ -71,16 +65,16 @@ create table templates_perms
 );
 create unique index templates_perms_index on templates_perms(template_text_id,perm_object);
 
-drop table templates_archive;
-create table templates_archive
+drop table templates_archives;
+create table templates_archives
 (
  id integer default nextval('templates_text_seq') primary key,
- temp_id integer references templates_text(id) not null,
- version decimal not null,
+ template_text_id integer references templates_text(id) not null,
+ version decimal null,
  created timestamp default now() not null,
  template text not null
 );
-create unique index templates_archive_index on templates_archive(temp_id,version);
+create unique index templates_archive_index on templates_archives(template_text_id,version);
 
 -- a function that when passed a id from a template
 -- will return a string like /test/tester/test2
