@@ -2341,9 +2341,9 @@ sub param {
   } else {
     unshift(@_, $first);
   }
-  
+
   croak("HTML::Template->param() : You gave me an odd number of parameters to param()!")
-    unless ((@_ % 2) == 0);
+      unless ((@_ % 2) == 0);
 
   # strangely, changing this to a "while(@_) { shift, shift }" type
   # loop causes perl 5.004_04 to die with some nonsense about a

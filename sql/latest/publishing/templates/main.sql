@@ -76,7 +76,7 @@ insert into perm_objects  (tid,name) values  ('03010004','toc');
 \i templates/data/link.sql
 
 --------------------------------------------------
---- /publishing/default/section main title page
+--- /publishing/default/section section view pages
 --------------------------------------------------
 insert into templates_names (tid,name) values  ('030005','section');
 insert into perm_objects  (tid,name) values  ('03000005','section');
@@ -85,3 +85,33 @@ insert into perm_objects  (tid,name) values  ('03010005','section');
 \i publishing/templates/section.sql
 \i templates/data/link.sql
 
+--------------------------------------------------
+--- /publishing/default/chapter whole chapter view pages
+--------------------------------------------------
+insert into templates_names (tid,name) values  ('030006','chapter');
+insert into perm_objects  (tid,name) values  ('03000006','chapter');
+\i templates/data/names_perms.sql
+insert into perm_objects  (tid,name) values  ('03010006','chapter');
+\i publishing/templates/chapter.sql
+\i templates/data/link.sql
+
+
+--------------------------------------------------
+--- /publishing/default/chapter-nav  chapter nav bar
+--------------------------------------------------
+insert into templates_names (tid,name) values  ('030007','chapter-nav');
+insert into perm_objects  (tid,name) values  ('03000007','chapter-nav');
+\i templates/data/names_perms.sql
+insert into perm_objects  (tid,name) values  ('03010007','chapter-nav');
+\i publishing/templates/chapter-nav.sql
+\i templates/data/link.sql
+
+--------------------------------------------------
+--- /publishing/default/section-nav  section nav bar
+--------------------------------------------------
+insert into templates_names (tid,name) values  ('030008','section-nav');
+insert into perm_objects  (tid,name) values  ('03000008','section-nav');
+\i templates/data/names_perms.sql
+insert into perm_objects  (tid,name) values  ('03010008','section-nav');
+\i publishing/templates/section-nav.sql
+\i templates/data/link.sql

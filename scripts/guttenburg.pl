@@ -103,7 +103,7 @@ if ($b{'copyright'}{'year'} || $b{'copyright'}{'holder'}){
 }
 print $fh "</bookinfo>\n";
 
-my $bo=<BOOK>; # suck it all into a scalar.. did I mention this eats memory?
+my $bo=<BOOK>; # suck it all into a scala.. did I mention this eats memory?
 
 
 foreach my $chop (@{$b{'chops'}}){

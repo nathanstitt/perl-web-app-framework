@@ -57,8 +57,6 @@ sub fire_it_up {
     # add our all important database connection!
     $self->{'sql'} = DBI->connect("DBI:Pg:dbname=omniturtle", "nas", "") || die "can't connect!";
 
-    $self->{'template'} = new OmniTurtle::Template;
-
     # get our cookies
     $self->get_cookies();
 
@@ -72,7 +70,7 @@ sub fire_it_up {
 
     $self->{'template'} = new OmniTurtle::Template;
 
-
+    $self->{'publish'} = new OmniTurtle::Publish;
 
 }
 

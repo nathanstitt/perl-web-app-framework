@@ -31,21 +31,29 @@ $Omni->{'user'}->{'uid'}=1;
     # this could be a buffer overflow, so I've just changed it into a denial of
     # service.. heehee.
     die "What the hell? Request is:\n$ENV{'REQUEST_URI'}" if (length $ENV{'REQUEST_URI'} > 200);
-
+    my $match;
     $Omni->{'request'} = $ENV{'REQUEST_URI'};
     $Omni->{'request'} =~s/\?.*//;
     foreach my $module (keys %{$Omni->{'sub_handlers'}}){
-	if ($Omni->{'request'} =~m/^$Omni->{'sub_handlers'}->{$module}->{'url'}/){
+	if ($Omni->{'request'} =~m/^$Omni->{'sub_handlers'}->{$module}/){
 	    $Omni->{'request'} =~s|^/.*?/||;
 	    if ($Omni->{'request'}){
 		foreach my $page (keys %{$Omni->{$module}->{'pages'}}){
 		    if ($Omni->{'request'} =~s/^$page([?\/]|$)/\//){
 			$Omni->{$module}->{'pages'}->{$page}->handler();
+			$match=1;
+			last;
 		    }
 		}
 	    } else {
 		$Omni->{$module}->handler();
 	    }
+		if (!$match){
+		    if ($Omni->{$module}->{'pages'}->{'index'}){
+			$Omni->{$module}->{'pages'}->{'index'}->handler();
+		    }
+		}
+	    last;
 	}
     }
 
@@ -68,8 +76,8 @@ $Omni->{'user'}->{'uid'}=1;
     print "<pre>\n";
     print $Omni->cgi->htmlize(Dumper \$Omni);
     print "</pre>";
-    print "<hr>\n";
-    print $Omni->{'cgi'}->calling_parms_table;
+ #   print "<hr>\n";
+  #  print $Omni->{'cgi'}->calling_parms_table;
     $Omni->cleanup_your_mess();
     undef $OmniTurtle::_instance;
     return 'OK';

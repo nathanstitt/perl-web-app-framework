@@ -56,7 +56,8 @@ sub log_error {
     if ($severity > 3){
 #      die "$public_message\n$private_message";
     }
-    warn "$public_message\n$private_message";
+    use Carp qw(cluck);
+    cluck "$public_message\n$private_message";
 }
 
 ##

@@ -6,7 +6,7 @@ use DBD::Pg;
 use Data::Dumper;
 use XML::Parser;
 our $dbh = DBI->connect("DBI:Pg:dbname=omniturtle", "nas", "") || die "can't connect!";
-
+$dbh->{AutoCommit} = 0; # start a transaction;
 #$dbh->do('delete from pub_books');
 
 my ($section_char_count,$section_num,$sqlstmt,$has_sections,%author,$inserted_book,$bookname,%copyright,$type,@sectnums,$parabuf);
@@ -14,7 +14,7 @@ my ($section_char_count,$section_num,$sqlstmt,$has_sections,%author,$inserted_bo
 my $p=new XML::Parser(Style=>'Stream');
 
 $p->parsefile($ARGV[0]);
-
+$dbh->{AutoCommit} = 1; 
 $dbh->disconnect;
 
 sub StartTag {}
@@ -37,7 +37,7 @@ sub EndTag {
 		$section_num++;
 		$sqlstmt="insert into pub_sections (book_id,chapter_id,name) values (currval('pub_books_seq'),currval('pub_chapters_seq'),'Section Number: $section_num')";
 		if (! $main::dbh->do($sqlstmt)){
-		    die  $main::dbh->errstr;
+		    die  $sqlstmt.$main::dbh->errstr;
 		}
 		$section_char_count=1;
 	    }

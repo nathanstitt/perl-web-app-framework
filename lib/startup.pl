@@ -17,6 +17,7 @@ use OmniTurtle::UserGroups::Pages::Settings;
 use OmniTurtle::ErrorHandler;
 use OmniTurtle::UserGroups::Postgresql;
 use OmniTurtle::Template;
+use OmniTurtle::Publish;
 use HTML::Template;
 
 use Apache::Session::Postgres;
