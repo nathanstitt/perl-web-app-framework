@@ -26,7 +26,7 @@ sub handler {
     if ($Omni->cgi->param('new')){
 	 $Omni->template->create($Omni->{'request'},$Omni->cgi->param('new'));
     }
-    $Omni->template->set('/testr');
+    $Omni->template->set('/template.list');
 #template.list');
 
     my @loop_data=();

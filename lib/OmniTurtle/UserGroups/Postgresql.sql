@@ -1,12 +1,3 @@
-drop sequence perm_objects_seq;
-create sequence perm_objects_seq;
-drop table perm_objects;
-create table perm_objects(
- pid integer default nextval('perm_objects_seq') primary key,
- tid text not null,
- name varchar(30)
-);
-create unique index perms_objects_indx on perm_objects(tid);
 
 drop sequence templates_names_seq;
 create sequence templates_names_seq;
@@ -18,7 +9,6 @@ create table templates_names (
 );
 create index templates_index1 on templates_names(name);
 create unique index templates_index2 on templates_names(tid);
-
 
 drop sequence templates_text_seq;
 create sequence templates_text_seq;
@@ -33,9 +23,12 @@ drop sequence templates_users_seq;
 create sequence templates_users_seq;
 drop table templates_users;
 create table templates_users (
- templates_names_id integer references templates_names(id),
- templates_text_id integer references templates_text(id),
+ templates_names_id integer references templates_names(id)
+	on delete cascade,
+ templates_text_id integer references templates_text(id)
+	on delete cascade,
  uid integer references users(uid)
+	on delete cascade
 );
 create unique index templates_users_index1 on templates_users(templates_names_id,uid);
 
@@ -43,16 +36,21 @@ drop sequence templates_groups_seq;
 create sequence templates_groups_seq;
 drop table templates_groups;
 create table templates_groups (
- templates_names_id integer references templates_names(id),
- templates_text_id integer references templates_text(id),
+ templates_names_id integer references templates_names(id)
+	on delete cascade,
+ templates_text_id integer references templates_text(id)
+	on delete cascade,
  gtid text references groups(tid)
+	on delete cascade,
 );
 create unique index templates_groups_index1 on templates_groups(templates_names_id,gtid);
 
 drop table templates_includes;
 create table templates_includes (
- templates_text_id integer references templates_text(id),
+ templates_text_id integer references templates_text(id)
+	on delete cascade,
  templates_names_id integer references templates_names(id)
+	on delete cascade
 );
 create index templates_includes_index1 on templates_includes(templates_text_id);
 create index templates_includes_index2 on templates_includes(templates_names_id);
@@ -60,16 +58,18 @@ create index templates_includes_index2 on templates_includes(templates_names_id)
 drop table templates_perms;
 create table templates_perms
 (
- template_text_id integer references  templates_text(id) primary key,
+ template_text_id integer references templates_text(id)
+	on delete cascade,
  perm_object integer references perm_objects(pid)
+	on delete cascade
 );
 create unique index templates_perms_index on templates_perms(template_text_id,perm_object);
 
 drop table templates_archives;
 create table templates_archives
 (
- id integer default nextval('templates_text_seq') primary key,
- template_text_id integer references templates_text(id) not null,
+ template_text_id integer references templates_text(id) not null
+	on delete cascade,
  version decimal null,
  created timestamp default now() not null,
  template text not null
@@ -224,6 +224,16 @@ BEGIN
    END;'
 language 'plpgsql';
 
+drop sequence perm_objects_seq;
+create sequence perm_objects_seq;
+drop table perm_objects;
+create table perm_objects(
+ pid integer default nextval('perm_objects_seq') primary key,
+ tid text not null,
+ name varchar(30)
+);
+create unique index perms_objects_indx on perm_objects(tid);
+
 
 CREATE FUNCTION perms_next_tid(int) RETURNS text AS
    'DECLARE
@@ -272,7 +282,8 @@ drop table groups;
 create table groups 
 ( 
  gid integer default nextval('groups_seq') primary key,
- rid integer not null references realms(rid),
+ rid integer not null references realms(rid)
+	on delete cascade,
  tid text not null,
  name varchar(20) not null
 );
@@ -281,16 +292,20 @@ create unique index groups_indx on groups(tid);
 drop table groups_perms;
 create table groups_perms
 (
- gid integer references groups(gid) primary key,
+ gid integer references groups(gid) primary key
+	on delete cascade,
  perm_object integer references perm_objects(pid)
+	on delete cascade
 );
 create unique index groups_perms_index on groups_perms(gid,perm_object);
 
 drop table users_perms;
 create table users_perms
 (
- uid integer references users(uid) primary key,
+ uid integer references users(uid) primary key
+	on delete cascade,
  perm_object integer references perm_objects(pid)
+	on delete cascade
 );
 create unique index users_perms_index on users_perms(uid,perm_object);
 
@@ -348,8 +363,10 @@ drop table group_permissions;
 create table group_permissions
 (
  gpid integer default nextval('group_permissions_seq') primary key,
- ptid text not null references perm_objects(tid),
- gtid text not null references groups(tid),
+ ptid text not null references perm_objects(tid)
+	on delete cascade,
+ gtid text not null references groups(tid)
+	on delete cascade,
  permissions smallint not null
 );
 create unique index groups_perms_indx on group_permissions(gtid,ptid);
@@ -368,7 +385,8 @@ drop table users;
 CREATE TABLE users
 (
  uid integer default nextval('users_seq') primary key,
- gtid text not null references groups(tid),
+ gtid text not null references groups(tid)
+	on delete cascade,
  login varchar(20) NOT NULL UNIQUE,
  password varchar(100) NOT NULL
 );
@@ -384,8 +402,10 @@ drop table user_permissions;
 create table user_permissions
 (
  upid integer default nextval('user_permissions_seq') primary key,
- ptid text not null references perm_objects(tid),
- uid integer references users(uid),
+ ptid text not null references perm_objects(tid)
+	on delete cascade,
+ uid integer references users(uid)
+	on delete cascade,
  permissions smallint not null
 );
 create unique index users_perms_indx on user_permissions(ptid);

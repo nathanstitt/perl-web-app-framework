@@ -213,6 +213,63 @@ sub source {
     }
 }
 
+sub remove {
+    my ($self,$template_text_id) = @_;
+    my ($sqlstmt);
+    if (!$template_text_id){
+	$self->{'error'}->log_error
+	    (undef,"OmniTurtle::Template::remove called incorectly,wrong paramters",0,0);
+	return;
+    }
+    $self->{'sql'}->{AutoCommit} = 0;
+    $template_text_id = $self->{'sql'}->quote($template_text_id);
+    $sqlstmt="delete from templates_text where id=$template_text_id";
+    if ( ! $self->{'sql'}->do($sqlstmt)){
+	$self->{'sql'}->rollback();
+	$self->{'sql'}->{AutoCommit} = 1; # turn AutoCommit back on.
+	$self->{'error'}->log_error
+	    ('Could not remove template'
+	     ,"OmniTurtle::Template::remove, $sqlstmt".
+	     $self->{'sql'}->errstr,2,1);
+	return;
+    } else {
+	$self->{'sql'}->commit; # commit the transaction
+	$self->{'sql'}->{AutoCommit} = 1; # turn AutoCommit back on.
+	return 1;
+    }
+}
+
+
+sub remove_all {
+    my ($self,$name) = @_;
+    my ($sqlstmt,$sub_stmt);
+    if (!$name){
+	$self->{'error'}->log_error
+	    (undef,"OmniTurtle::Template::remove_all called incorectly,wrong paramters",0,0);
+	return;
+    }
+    # start a transaction, probably don't need to do this, but I'm unsure
+    # what happens if the big crash happens during a cascading delete.
+    # MySQL users, eat your hearts out, one statement and the delete
+    # just cascades down deleteing all other rows referencing this one.
+    $self->{'sql'}->{AutoCommit} = 0;
+    $sqlstmt="delete from templates_names where id=".
+	$self->_template_id_select('id',$name);
+    if ( ! $self->{'sql'}->do($sqlstmt)){
+	$self->{'sql'}->rollback();
+	$self->{'sql'}->{AutoCommit} = 1; # turn AutoCommit back on.
+	$self->{'error'}->log_error
+	    ('Could not remove template'
+	     ,"OmniTurtle::Template::remove_all, $sqlstmt".
+	     $self->{'sql'}->errstr,2,1);
+	return;
+    } else {
+	$self->{'sql'}->commit; # commit the transaction
+	$self->{'sql'}->{AutoCommit} = 1; # turn AutoCommit back on.
+	return 1;
+    }
+}
+
 sub create {
     my ($self,$parent_name,$name) = @_;
     my ($sqlstmt,$perm_id);
