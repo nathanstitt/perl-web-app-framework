@@ -16,7 +16,10 @@ create table template (
  tid text not null,
  name varchar(30)
 );
-select gid,name from groups where (gid = $gid or tid <<< (select tid from groups where gid = $gid))
+create index template_index1 on template(name);
+create unique index template_index2 on template(tid);
+
+
 drop sequence templates_text_seq;
 create sequence templates_text_seq;
 drop table templates_text;
@@ -27,48 +30,57 @@ create table templates_text (
  gtid text references groups(tid),
  template text
 );
-
+create index templates_text_index1 on templates_text(temp_id);
+create index templates_text_index2 on templates_text(uid);
+create index templates_text_index3 on templates_text(gtid);
 
 drop table templates_includes;
 create table templates_includes (
  temp_id integer references templates_text(id),
  included integer references template(id)
 );
+create index templates_includes_index1 on templates_includes(temp_id);
+create index templates_includes_index2 on templates_includes(included);
 
+drop table templates_perms;
+create table templates_perms
+(
+ template integer references  templates_text(id) primary key,
+ perm_object integer references perm_objects(pid)
+);
+create unique index templates_perms_index on templates_perms(template,perm_object);
 
-select 
-	i.included as id,
-	m.name as name,
-	(select template from templates_text where id=template_id(included,1)) as template 
-from 
-	templates_includes i,
-	template m
-where
-	m.id=i.included
-and
- 	i.temp_id=(
-		select template_id(template.id,1) from template where name = 'user.test'
-	)
+drop table templates_archive;
+create table templates_archive
+(
+ id integer default nextval('templates_text_seq') primary key,
+ temp_id integer references templates_text(id) not null,
+ version decimal not null,
+ created timestamp default now() not null,
+ template text not null
+);
+create unique index templates_archive_index on templates_archive(temp_id,version);
 
-
-select id,name from template where (id = $id or tid <<< (select tid from template where id = $id))
-
- while b loop
-      SELECT name, parent_id INTO temp FROM groups WHERE id=aid;
-      IF NOT FOUND THEN
-        return wynik;
-      END IF;
-      if wynik = '''' THEN
-        wynik:=temp.name;
+-- a function that when passed a tid from a template
+-- will return a string like /test/tester/test2
+drop function template_path(text);
+CREATE function template_path(text) returns text as 
+'DECLARE
+    template_tid ALIAS FOR $1;
+    temp RECORD;
+    return_val text;
+ BEGIN
+   return_val:='';
+   FOR temp IN select name from template where tid <<< template_tid or tid=template_tid order by tid desc LOOP
+      if return_val = '' THEN
+        return_val:=temp.name;
       else
-        wynik:=temp.name||sep||wynik;
+        return_val:=temp.name||'/'||return_val;
       END if;
-      IF temp.parent_id = 0 THEN
-        b:=''f'';
-      ELSE
-        aid:=temp.parent_id;
-      END if;
-    end loop;
+   END LOOP;
+   return '/'||return_val;
+ END;' 
+language 'plpgsql';
 
 
 -- A function that when passed a template id and a userid,

@@ -25,7 +25,7 @@ sub handler {
     my $Omni = OmniTurtle->instance();
     $Omni->cgi->set_header();
 
-    $Omni->template->set_template('template.index');
+    $Omni->template->set_template('/template/index');
 
     my @loop_data=();
     my @row=();

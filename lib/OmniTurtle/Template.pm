@@ -17,6 +17,8 @@ sub new {
 
     $self->{'error'}=$Omni->{'error'};
 
+    $self->{'cache'}={};
+
     $Omni->{'sub_handlers'}->{'template'} = "/templates";
     $self->{'pages'}->{'index'}=new OmniTurtle::Template::Pages::Index;
     $self->{'pages'}->{'modify'}=new OmniTurtle::Template::Pages::Modify;
@@ -64,6 +66,7 @@ sub test {
   my $self=shift;
   return "hello, this is a test\n";
 }
+
 sub set_template  {
     my $self = shift;
     my $template=$self->_load_template(shift);
@@ -91,40 +94,10 @@ sub set_template  {
     }
 }
 
-create table template (
- id integer default nextval('template_seq') primary key,
- tid text not null,
- name varchar(30)
-);
-
-
 sub get_templates {
-  my ($self,$name)=@_;
-  my @path = split('/', $name);
-  my $first = $self->{'sql'}->quote(@path);
-  my $sqlstmt = "select pid from template where (tid >>> 
-         (select tid from template where name = $first) or name = $first)";
-  foreach (@path){
-    my $name=$self->sql->quote($_);
-    $sqlstmt.=" and (tid >>> 
-         (select tid from template where name = $name) or name = $name)";
-  }
-  my $sqlstmt="
-    select
-	i.included as id,
-	m.name as name,
-	(select template from templates_text where id=template_id(included,1)) as template 
-    from
-	templates_includes i,
-	template m
-    where
-	m.id=i.included
-    and
- 	i.temp_id=(
-		select template_id(template.id,1) from template where id = ($sqlstmt)
-	)
-  ";
-  my $sth = $Omni->sql->prepare ($sqlstmt);
+  my ($self) =@_;
+  my $Omni = OmniTurtle->instance();
+  my $sth = $Omni->sql->prepare ("select name,template from templates");
   $sth -> execute;
   if ($Omni->sql->err){
       $Omni->error('Failed to retrieve users in group $gid'.$Omni->sql->errstr);
@@ -154,17 +127,62 @@ sub update_template {
 sub _load_template {
     my $self = shift;
     my $template = shift;
-    my $Omni = OmniTurtle->instance();
-    $template = $Omni->sql->quote($template);
-    my $sth = $Omni->sql->prepare("select template from templates where name = $template");
-    $sth->execute() || $Omni->log_error('Could not load template!','Template is $template',2,1);
-    my %perms;
-    my ($template_text) = $sth->fetchrow_array;
-    if ($template_text){
-	return \$template_text;
+    if ($self->{'cache'}{$template}{id}){
+      return \$self->{'cache'}{$template}{text};
     } else {
-	return 0;
-    }
+      $self->{'error'}->log_error
+	(undef,
+	   "OmniTurtle::Template::_load_template missed cache for $template",0,0);
+      my $name;
+      my $temp=$template;
+      $temp=~s/^\///;
+      my @path = split('/', $temp);
+      my $first = $self->{'sql'}->quote(shift @path);
+      my $sqlstmt = "select id from template where (tid >>> 
+         (select tid from template where name = $first) or name = $first)";
+      foreach (@path){
+	$name=$self->{'sql'}->quote($_);
+	$sqlstmt.=" and (tid >>> 
+         (select tid from template where name = $name) or name = $name)";
+      }
+      $sqlstmt="
+        select
+	  template_path(m.tid) as name,
+	  i.included as template_id,
+          t.id as id,
+          t.template as template 
+        from
+	  templates_includes i,
+          template m,
+          templates_text t
+        where
+          t.id=template_id(i.included,1)
+        and
+	  m.id=i.included
+        and
+ 	  i.temp_id=(
+		select template_id(template.id,1) from template where id = ($sqlstmt)
+	  )
+      ";
+      warn $sqlstmt;
+      if ( my $sth = $self->{'sql'}->prepare($sqlstmt) ) {
+        $sth->execute();
+	while (my @row = $sth->fetchrow_array) {
+	  $self->{'cache'}{$row[0]}{id}=$row[1];
+	  $self->{'cache'}{$row[0]}{template}=$row[2];
+	  $self->{'cache'}{$row[0]}{text} = $row[3];
+	}
+	$sth->finish();
+	return \$self->{'cache'}{$template}{text};
+      } else {
+	$self->error->log_error
+	  ('Failed to retrieve template',
+	   "OmniTurtle::Template::_load_template for $template, $sqlstmt" 
+	   .$self->{'sql'}->errstr,2,1);
+	return;
+      }
+   }
+
 }
 
 1;
